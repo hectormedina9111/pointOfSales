@@ -26,6 +26,11 @@ public class StoreActivator implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(StoreActivator.class);
     static final int MAX_ATTEMPTS = 30;
     static final Duration RETRY_DELAY = Duration.ofSeconds(10);
+    /**
+     * Refusals tolerated before giving up. When the whole environment starts at once, the central node already
+     * answers while it is still preparing the activation codes, so the first refusals can be transient.
+     */
+    static final int MAX_REFUSALS = 6;
 
     private final StoreActivationService activation;
     private final CentralActivationClient client;
@@ -56,6 +61,7 @@ public class StoreActivator implements ApplicationRunner {
     }
 
     void activateWithRetries(String code) {
+        int refusals = 0;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
                 ActivationResult result = client.activate(code);
@@ -69,10 +75,15 @@ public class StoreActivator implements ApplicationRunner {
                         result.idRangeEnd());
                 return;
             } catch (HttpClientErrorException ex) {
-                // The central node refused the code (unknown, used, expired or revoked): retrying cannot help.
-                log.error("Activation refused by the central node with HTTP {}. Check POS_ACTIVATION_CODE "
-                        + "and restart the store.", ex.getStatusCode().value());
-                return;
+                // The code is unknown, used, expired or revoked, or the central node is still starting.
+                refusals++;
+                if (refusals >= MAX_REFUSALS) {
+                    log.error("Activation refused by the central node with HTTP {}. Check POS_ACTIVATION_CODE "
+                            + "and restart the store.", ex.getStatusCode().value());
+                    return;
+                }
+                log.warn("Activation refused by the central node with HTTP {} (refusal {} of {}); retrying",
+                        ex.getStatusCode().value(), refusals, MAX_REFUSALS);
             } catch (RestClientException ex) {
                 log.warn("Central node not reachable (attempt {} of {}): {}", attempt, MAX_ATTEMPTS, ex.getMessage());
             }
