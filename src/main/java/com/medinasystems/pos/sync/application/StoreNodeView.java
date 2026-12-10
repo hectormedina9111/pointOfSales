@@ -11,7 +11,7 @@ import com.medinasystems.pos.sync.domain.StoreNodeStatus;
  * <p>{@code latestVersion}, {@code pendingChanges} and {@code connected} are computed when the view is built and
  * are not stored. {@code pendingUploadCount} and {@code oldestPendingAt} are what the store reported in its last
  * heartbeat: uploads it still has to send (for example, password changes made at the store).
- * {@code syncState} is DISABLED when the store was revoked, PENDING when it was never activated,
+ * {@code syncState} is DISABLED when the store was revoked, PENDING when it is not connected yet,
  * OUT_OF_SYNC when its last heartbeat is older than two minutes, and ACTIVE otherwise.
  * {@code returnConflicts} counts the returns of this store that exceeded the quantity left on their line.
  */

@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.medinasystems.pos.shared.CentralOnly;
 import com.medinasystems.pos.shared.web.PageResponse;
-import com.medinasystems.pos.sync.application.ActivationCodeView;
 import com.medinasystems.pos.sync.application.StoreNodeService;
 import com.medinasystems.pos.sync.application.StoreNodeView;
 
@@ -48,12 +47,6 @@ public class StoreNodeController {
     @ResponseStatus(HttpStatus.CREATED)
     public StoreNodeView create(@RequestBody(required = false) CreateStoreNodeRequest request) {
         return stores.create(request == null ? null : request.branchId());
-    }
-
-    /** The code is shown only in this response. */
-    @PostMapping("/{id}/activation-code")
-    public ActivationCodeView activationCode(@PathVariable Long id) {
-        return stores.generateActivationCode(id);
     }
 
     @PostMapping("/{id}/revoke")

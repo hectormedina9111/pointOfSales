@@ -12,8 +12,6 @@ public interface StoreNodeRepository extends JpaRepository<StoreNode, Long> {
 
     Optional<StoreNode> findTopByOrderByNodeNumberDesc();
 
-    Optional<StoreNode> findByActivationCodeHash(String activationCodeHash);
-
     Optional<StoreNode> findByCredentialHash(String credentialHash);
 
     boolean existsByBranchId(Long branchId);

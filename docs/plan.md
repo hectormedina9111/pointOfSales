@@ -101,7 +101,7 @@ Son 50 requerimientos en 15 módulos; la prioridad indica si entran en el MVP (A
 | RF-46 | Crédito (segunda fase) | Vender al crédito respetando el límite del cliente, generar cuentas por cobrar con vencimiento y registrar abonos | Media |
 | RF-47 | Crédito (segunda fase) | Reportes de antigüedad de saldos y estado de cuenta por cliente | Media |
 | RF-48 | Sin conexión | Cada tienda opera con su propio servidor y sigue vendiendo sin internet; sincroniza con la central al volver la conexión | Media |
-| RF-49 | Sincronización | Dar de alta una tienda con un código de activación de un solo uso, sin configurar IP ni rangos a mano, y revocar su acceso desde la central | Alta |
+| RF-49 | Sincronización | Dar de alta una tienda con una solicitud de conexión aprobada desde la central (sin códigos ni configurar IP o rangos a mano), reinstalarla sin perder su numeración y revocar su acceso desde la central | Alta |
 | RF-50 | Sincronización | Mostrar en la central el estado de sincronización de cada tienda (cambios por descargar, registros por subir, cuadre diario) y alertar retrasos o descuadres | Alta |
 
 ## Requerimientos no funcionales
@@ -231,7 +231,7 @@ Si falla internet, la tienda no lo nota: solo se atrasa la consolidación en la 
 
 **Ids: un solo BIGINT, con rango definido en la central.** Todas las tablas usan un `id BIGINT` simple. Para que dos tiendas nunca generen el mismo id, la central reparte rangos y nadie los configura a mano:
 
-1. **Registro.** Un administrador da de alta la tienda en la central. La central crea su fila en `store_node` con el siguiente `node_number` libre y calcula su rango: la central usa del 1 al 999 999 999, la tienda 1 desde 1 000 000 001, la tienda 2 desde 2 000 000 001, y así sucesivamente.
+1. **Registro.** La tienda envía una solicitud de conexión con su `POS_NODE_NUMBER`, y un administrador la aprueba en la central. La central crea o reutiliza su fila en `store_node` con ese `node_number` y calcula su rango: la central usa del 1 al 999 999 999, la tienda 1 desde 1 000 000 001, la tienda 2 desde 2 000 000 001, y así sucesivamente.
 2. **Réplica.** En la primera sincronización, la tienda descarga su fila de `store_node` junto con el resto de los datos de la central.
 3. **Ajuste automático.** Al arrancar, el backend de la tienda lee su rango y mueve sus secuencias de PostgreSQL al inicio del rango si todavía no están ahí. Desde ese momento, todo lo que crea la tienda cae dentro de su rango.
 4. **Control.** La central vigila cuánto de su rango ha usado cada tienda y avisa al acercarse al final. Con mil millones de ids por tienda no debería pasar, pero si ocurre, la central le asigna un rango nuevo por el mismo camino.
@@ -262,12 +262,15 @@ En pantalla, el id se puede mostrar como `3-1042` (número de tienda y correlati
 
 **La tienda siempre inicia la comunicación.** La central tiene una dirección fija y conocida (por ejemplo `central.empresa.com`); las tiendas no necesitan IP pública, puertos abiertos ni VPN. Así funciona aunque el internet de la tienda tenga IP dinámica, y el servidor de la tienda no queda expuesto a internet. La central nunca necesita saber la IP de una tienda.
 
-**Alta de una tienda nueva**
+**Alta de una tienda nueva: solicitud y aprobación** (decisión del 9 de diciembre de 2026; reemplaza a los códigos de activación)
 
-1. Un administrador registra la tienda en la central. La central crea su `store_node` (número y rango de ids) y genera un código de activación de un solo uso que vence en 24 horas.
-2. El instalador de la tienda (Docker Compose) pide dos datos: la dirección de la central y el código de activación.
-3. La tienda canjea el código por credenciales permanentes propias. Desde ese momento la central sabe quién es en cada conexión y puede revocar esas credenciales, por ejemplo si roban el equipo.
-4. La tienda descarga la carga inicial completa: su `store_node`, catálogo, precios, impuestos, usuarios, clientes y los rangos CAI de sus cajas. Al terminar, ajusta sus secuencias a su rango y queda lista para vender.
+1. La tienda arranca sin identidad y envía a la central una **solicitud de conexión**: su número de nodo configurado (`POS_NODE_NUMBER`), nombre del equipo, IP, versión y un **código de verificación** corto que genera ella misma. No necesita credenciales ni clave: desde la tienda siempre se puede enviar o reenviar la solicitud.
+2. La central guarda la solicitud como pendiente (`store_connection_request`). La web de la tienda muestra "Esperando aprobación de la central" con el código de verificación.
+3. En la central, el administrador abre **Solicitudes de tiendas**, compara el código de verificación con el que muestra la tienda y **aprueba** (eligiendo la sucursal) o **rechaza** con motivo. Si ya existe una tienda activa con ese número, la aprobación es un **reemplazo** (reinstalación): la central revoca las credenciales anteriores.
+4. La tienda consulta su solicitud cada 30 segundos. Al verla aprobada recibe una sola vez sus credenciales permanentes y su identidad (número, rango de ids, sucursal) y, en un reemplazo, los **últimos ids que esa tienda ya subió** por tabla y secuencia, para seguir la numeración sin chocar con sus documentos anteriores.
+5. La tienda descarga la carga inicial completa, ajusta sus secuencias y queda lista para vender. Desde ese momento la central puede revocar sus credenciales.
+
+Lo mismo aplica en el entorno local: las dos tiendas de Vagrant se aprueban a mano desde la central.
 
 **Ciclo de sincronización**
 
@@ -872,9 +875,38 @@ Una venta o recibo pagado total o parcialmente con `CUSTOMER_CREDIT` crea una cu
 | last\_heartbeat\_at | TIMESTAMPTZ | — | Último latido recibido; base de la alerta de tienda sin conexión |
 | pending\_upload\_count | INT | NOT NULL, DEFAULT 0 | Registros que la tienda aún no ha subido, según su último latido |
 | oldest\_pending\_at | TIMESTAMPTZ | — | Fecha del registro pendiente más antiguo |
-| activation\_code\_hash | VARCHAR(255) | — | Código de activación de un solo uso; se borra al canjearlo |
-| activation\_expires\_at | TIMESTAMPTZ | — | Vencimiento del código (24 horas) |
 | credential\_revoked\_at | TIMESTAMPTZ | — | Si tiene valor, la central rechaza a esa tienda |
+
+**store\_connection\_request** (solo en la central; solicitudes de conexión de las tiendas)
+
+| Columna | Tipo | Restricciones | Descripción |
+| --- | --- | --- | --- |
+| id | BIGINT | PK |  |
+| request\_key\_hash | VARCHAR(64) | NOT NULL, UNIQUE | SHA-256 del secreto que genera la tienda; la central nunca guarda el secreto en claro |
+| node\_number | SMALLINT | NOT NULL | Número de tienda que pide conectarse |
+| hostname | VARCHAR(120) |  | Nombre del equipo de la tienda |
+| ip\_address | VARCHAR(64) |  | Dirección desde la que llegó (primera de `X-Forwarded-For`, o la remota) |
+| app\_version | VARCHAR(40) |  | Versión del software de la tienda |
+| verification\_code | VARCHAR(8) | NOT NULL | Código de verificación que la tienda muestra y el administrador compara |
+| status | VARCHAR(12) | NOT NULL, CHECK | PENDING, APPROVED, REJECTED o COLLECTED |
+| store\_node\_id | BIGINT | FK store\_node | Tienda creada o reutilizada al aprobar |
+| replaces\_active\_node | BOOLEAN | NOT NULL, DEFAULT false | La aprobación reemplaza a una tienda activa con ese número |
+| decided\_by | BIGINT | FK app\_user | Quien aprobó o rechazó |
+| decided\_at | TIMESTAMPTZ |  | Momento de la decisión |
+| reject\_reason | VARCHAR(300) |  | Motivo del rechazo, o SUPERSEDED / STORE\_REVOKED cuando la central la cierra sin decisión |
+| collected\_at | TIMESTAMPTZ |  | Momento en que la tienda recogió sus credenciales |
+
+**store\_connection\_attempt** (solo en la tienda; una sola fila, que se borra al conectarse)
+
+| Columna | Tipo | Restricciones | Descripción |
+| --- | --- | --- | --- |
+| request\_id | BIGINT |  | Id de la solicitud en la central; vacío mientras no se ha enviado |
+| request\_key | VARCHAR(100) | NOT NULL | Secreto en claro. Solo vive en la base de la tienda |
+| verification\_code | VARCHAR(8) | NOT NULL | Código de verificación que muestra la tienda |
+| status | VARCHAR(12) | NOT NULL, CHECK | NOT\_SENT, PENDING o REJECTED |
+| reject\_reason | VARCHAR(300) |  | Motivo con que la central rechazó la solicitud |
+| sent\_at, last\_checked\_at | TIMESTAMPTZ |  | Último envío y última consulta a la central |
+| last\_error | VARCHAR(300) |  | Último error como código (CENTRAL\_UNREACHABLE, CENTRAL\_REFUSED, etc.) |
 
 **sync\_change\_log** (solo en la central; lo que las tiendas deben descargar)
 
@@ -973,7 +1005,7 @@ Todas las rutas cuelgan de `/api/v1`, usan JSON y devuelven errores en formato R
 | GET | /products/{id}/price?customerId=&branchId=&quantity= | Precio resuelto para un cliente, sucursal y cantidad | CASHIER+ |
 | GET / PUT | /customers/{id}/credit, /customers/{id}/statement | Condiciones de crédito y estado de cuenta | MANAGER (consulta: CASHIER+) |
 | GET / POST | /receivables?customerId=&status=, /receivable-payments | Cuentas por cobrar y registro de abonos | CASHIER+ |
-| POST / GET | /sync/activate, /sync/snapshot, /sync/changes?sinceVersion=&limit=, /sync/ack, /sync/upload, /sync/heartbeat, /sync/reconciliation | Solo entre servidores: activar la tienda, carga inicial, bajar cambios y confirmar la versión aplicada, subir documentos, latido y cuadre diario. Además, el WebSocket /sync/notifications avisa de cambios nuevos | Servidor de tienda registrado (credencial propia) |
+| POST / GET | /sync/connection-requests, /sync/snapshot, /sync/changes?sinceVersion=&limit=, /sync/ack, /sync/upload, /sync/heartbeat, /sync/reconciliation | Solo entre servidores: registrar y consultar la solicitud de conexión de la tienda, carga inicial, bajar cambios y confirmar la versión aplicada, subir documentos, latido y cuadre diario. Además, el WebSocket /sync/notifications avisa de cambios nuevos | Servidor de tienda registrado (credencial propia) |
 
 La última columna es orientativa: el acceso real lo decide la tabla `role\_privilege`, no un rol fijo en el código. "CASHIER+" significa cajero o cualquier rol superior. Los cuerpos JSON usan `camelCase` en inglés (por ejemplo `externalCode`, `firstName`). Además del rol, cada consulta se filtra por nodo: la central ve todas las sucursales y cada tienda solo la sucursal que le asignó la central (`store_identity.branch_id`). Esto es obligatorio con ids incrementales: como son predecibles (`/sales/1041`, `/sales/1042`), la API debe verificar en cada petición que el registro pertenece a una sucursal visible desde el nodo.
 
@@ -988,7 +1020,7 @@ Se construye en 8 iteraciones; cada una termina con algo que se puede probar de 
 5. **Postventa**: anulaciones, devoluciones con nota de crédito, ventas en espera, comprobante PDF y auditoría (RF-20 a RF-22, RF-32, RF-36).
 6. **Reportes y endurecimiento**: reportes, exportación CSV, transferencias, pruebas de carga contra RNF-01 a RNF-03 y respaldos.
 7. **Crédito**: condiciones de crédito, cuentas por cobrar, abonos y estado de cuenta (RF-46, RF-47). Decisión del 25 de noviembre de 2026: el crédito pasa a una **segunda fase** del proyecto; por ahora solo se vende de contado.
-8. **Servidor por tienda**: perfil de tienda, subida y bajada de cambios, transferencias entre tiendas, alta con código de activación, panel de sincronización con cuadre diario, instalación y monitoreo remotos (RF-48 a RF-50). Desde la fase 1 la central ya usa su rango de ids, así que no habrá que migrar datos.
+8. **Servidor por tienda**: perfil de tienda, subida y bajada de cambios, transferencias entre tiendas, alta con solicitud de conexión aprobada por la central, panel de sincronización con cuadre diario, instalación y monitoreo remotos (RF-48 a RF-50). Desde la fase 1 la central ya usa su rango de ids, así que no habrá que migrar datos.
 
 ## MVP: base y catálogos
 
@@ -1001,7 +1033,7 @@ El MVP construye la base técnica del sistema y un único módulo de negocio, el
 - **Organización mínima:** países, empresa y sucursales (cada tienda del MVP es una sucursal, todavía sin cajas).
 - **Auditoría:** columnas de auditoría en todas las tablas y bitácora `audit_log` para cambios sensibles.
 - **Catálogo:** categorías, unidades de medida, productos y servicios, impuestos por país, listas de precios con escalas y vigencia, y resolución de precio.
-- **Perfil tienda y réplica:** alta de tiendas con código de activación, carga inicial, bajada periódica de cambios, confirmación de versión, latido y panel de estado en la central.
+- **Perfil tienda y réplica:** alta de tiendas con solicitud de conexión aprobada, carga inicial, bajada periódica de cambios, confirmación de versión, latido y panel de estado en la central.
 - **Entorno local con Vagrant:** una máquina virtual que levanta con Docker una central y dos tiendas, cada una con su propia base de datos.
 
 **Fuera del MVP**
@@ -1038,7 +1070,7 @@ Un solo proyecto Maven con un paquete raíz por módulo de Spring Modulith:
 | `com.medinasystems.pos.organization` | Países, empresa y sucursales |
 | `com.medinasystems.pos.catalog` | Categorías, unidades, impuestos, productos |
 | `com.medinasystems.pos.pricing` | Listas de precios y resolución de precio |
-| `com.medinasystems.pos.sync` | En la central: alta de tiendas, registro de cambios y panel. En la tienda: activación, carga inicial, bajada y latido |
+| `com.medinasystems.pos.sync` | En la central: aprobación de solicitudes de conexión, registro de cambios y panel. En la tienda: conexión, carga inicial, bajada y latido |
 | `com.medinasystems.pos.audit` | Bitácora de auditoría; escucha eventos de los demás módulos |
 
 Cada módulo sigue las capas `web`, `application`, `domain` e `infrastructure` descritas en Arquitectura propuesta. Una prueba de Spring Modulith verifica en cada build que ningún módulo use clases internas de otro.
@@ -1053,7 +1085,7 @@ Es el mismo artefacto (una imagen Docker) arrancado con el perfil `central` o co
 | Consultas de producto y precio | Sí | Sí, contra su base local, aunque no haya internet |
 | Inicio de sesión | Sí | Sí, con los usuarios replicados que tienen acceso a su sucursal (`user_branch`) |
 | Rango de ids | 1 a 999 999 999 | El que le asigna la central al registrarla |
-| Sincronización | Registra tiendas, genera códigos de activación, sirve cambios y muestra el panel | Se activa, hace la carga inicial y cada 30 segundos envía latido y baja cambios |
+| Sincronización | Recibe y aprueba solicitudes de conexión de tiendas, sirve cambios y muestra el panel | Se conecta con su solicitud aprobada, hace la carga inicial y cada 30 segundos envía latido y baja cambios |
 | Auditoría | Cambios de catálogo, precios y seguridad | Inicios de sesión y eventos de sincronización |
 
 En el MVP solo baja información de la central a las tiendas; las tiendas no generan todavía documentos que subir. El aviso inmediato por WebSocket se agrega con el módulo de ventas: aquí basta la consulta periódica.
@@ -1088,9 +1120,14 @@ Endpoints de tiendas y sincronización:
 | --- | --- | --- | --- |
 | GET / POST / PUT | `/branches`, `/branches/{id}` | Sucursales y su lista de precios por defecto | ADMIN (central) |
 | GET / POST | `/store-nodes`, `/store-nodes/{id}` | Registrar tiendas y ver su estado de sincronización | ADMIN (central) |
-| POST | `/store-nodes/{id}/activation-code` | Generar un código de activación de 24 horas | ADMIN (central) |
+| GET | `/store-connection-requests?status=&nodeNumber=&page=&size=&sort=` | Solicitudes de conexión de las tiendas, paginadas | ADMIN (central) |
+| POST | `/store-connection-requests/{id}/approve` | Aprobar una solicitud; `branchId` es obligatorio si la tienda no tiene sucursal | ADMIN (central) |
+| POST | `/store-connection-requests/{id}/reject` | Rechazar una solicitud con un motivo | ADMIN (central) |
 | POST | `/store-nodes/{id}/revoke` | Revocar las credenciales de una tienda | ADMIN (central) |
-| POST | `/sync/activate` | La tienda canjea su código por credenciales | Servidor de tienda |
+| POST | `/sync/connection-requests` | La tienda envía su solicitud de conexión (sin credenciales) | Pública; solo central |
+| GET | `/sync/connection-requests/{id}` | La tienda consulta su solicitud con la cabecera `X-Request-Key`; al aprobarse recibe sus credenciales una sola vez | Pública; solo central |
+| GET | `/system/connection` | Estado de la conexión de la tienda, o `CENTRAL` en la central | Pública |
+| POST | `/system/connection/request` | La tienda descarta su solicitud y envía una nueva; 409 si ya está conectada | Pública; solo tienda |
 | GET | `/sync/snapshot` | Carga inicial completa | Servidor de tienda |
 | GET | `/sync/changes?sinceVersion=&limit=` | Cambios desde una versión, paginados y comprimidos | Servidor de tienda |
 | POST | `/sync/ack` | Confirmar la versión aplicada | Servidor de tienda |
@@ -1191,13 +1228,13 @@ Para simular un corte de internet, se desconecta una tienda de la red `wan` (`do
 
 **Arranque automático de las tiendas**
 
-Con el perfil `dev`, la central siembra las dos tiendas registradas (nodo 1 y nodo 2, cada una con su sucursal) con códigos de activación fijos que solo existen en desarrollo. Cada tienda recibe su código por variable de entorno, se activa sola al arrancar y hace la carga inicial. En producción, el alta sigue el flujo normal con código de un solo uso.
+Las tiendas del entorno local se dan de alta igual que en producción: envían su solicitud al arrancar y se aprueban desde la central (Solicitudes de tiendas). Ya no hay códigos de activación de desarrollo.
 
 **Archivos del entorno**
 
 - `Vagrantfile`: crea la máquina virtual e instala Docker.
 - `docker-compose.yml`: los seis contenedores y las tres redes.
-- `.env.example`: puertos, credenciales de desarrollo y códigos de activación de prueba.
+- `.env.example`: puertos y credenciales de desarrollo.
 - `scripts/simulate-outage.sh` y `scripts/reset.sh` (borra los datos y vuelve a empezar).
 
 ### Criterios de aceptación
@@ -1255,7 +1292,7 @@ Carpetas de la colección Hoppscotch: 1 Sistema, 2 Sesión, 3 Usuarios, 4 Organi
 3. **Organización y auditoría:** países, empresa, sucursales, columnas de auditoría y `audit_log`.
 4. **Catálogo:** categorías, unidades, impuestos, productos y `product_tax`.
 5. **Precios:** listas, escalas y resolución de precio.
-6. **Sincronización:** alta de tiendas, códigos de activación, registro de cambios, carga inicial, bajada periódica, latido y panel de estado.
+6. **Sincronización:** alta de tiendas por solicitud de conexión, registro de cambios, carga inicial, bajada periódica, latido y panel de estado.
 7. **Cierre:** datos iniciales, script de corte de internet, revisión de criterios de aceptación, README y colección de ejemplos para probar la API.
 
 **Entregables:** el repositorio con el código, el Vagrantfile, el `docker-compose.yml`, las migraciones Flyway, el contrato OpenAPI, la colección de ejemplos de la API y un README para levantar el proyecto.
@@ -1676,6 +1713,8 @@ Las respuestas del 16 de octubre fijan diez decisiones; quedan siete preguntas p
 - Privilegios: los endpoints nuevos se registran solos y ADMIN los recibe. MANAGER empieza sin privilegios, como en el catálogo; el administrador se los asigna.
 
 ### Decisiones de implementación: paso 6A (alta de tiendas)
+
+> **Nota (9 de diciembre de 2026):** los códigos de activación descritos aquí se reemplazaron por solicitudes de conexión aprobadas en la central. Ver "Decisiones de implementación: solicitudes de conexión de tiendas", al final del documento.
 
 Alcance: registro de tiendas en la central, activación, credenciales de la tienda y rangos de ids. La réplica de datos maestros, el latido y la subida de documentos quedan para los pasos siguientes.
 
@@ -2531,3 +2570,21 @@ El bodeguero recibe estos privilegios y el menú `MENU_INVENTORY_TRANSFERS` ("Tr
 **Pendiente.**
 - Sin compilar ni probar en esta sesión: `./mvnw verify`, la prueba de Spring Modulith (ventas sin ciclo con inventario) y el CI quedan para verificar.
 - El cambio de un producto de MANUAL a NONE o a LIST con ventas ya hechas no revisa esas ventas.
+
+### Decisiones de implementación: solicitudes de conexión de tiendas
+
+Sustituyen a los códigos de activación (decisión del 9 de diciembre de 2026). Las decisiones de los pasos 6A y 6B que hablan de `POS_ACTIVATION_CODE`, `pos.sync.dev-activation-codes`, `DevActivationCodeSeeder`, `StoreActivator` o `/sync/activate` describen el estado anterior.
+
+- **Secretos.** La tienda genera un secreto de 48 caracteres (`StoreTokens.newRequestKey`) y un código de verificación de 6 caracteres sin letras ni cifras ambiguas. La central guarda solo el SHA-256 del secreto. El secreto viaja en el cuerpo del alta y en la cabecera `X-Request-Key` de las consultas, nunca en una URL.
+- **Consulta.** `GET /sync/connection-requests/{id}` responde 404 si el id no existe o el secreto no coincide, y compara los hashes en tiempo constante.
+- **Entrega única.** El token se genera al recoger la aprobación, no al aprobarla. Su hash queda en `store_node.credential_hash` y el token en claro viaja una sola vez; la solicitud pasa a COLLECTED. Si la respuesta se pierde, la tienda no puede recogerla y responde `ACTIVATION_NOT_DELIVERED`: debe enviar una solicitud nueva.
+- **Reemplazo.** Aprobar un número con una tienda ACTIVA suspende su credencial en ese momento (la tienda pasa a PENDING sin hash) y marca `replaces_active_node`. Una tienda revocada no se vuelve a conectar (`STORE_REVOKED`). Si se revoca antes de que la nueva tienda recoja sus credenciales, la solicitud queda REJECTED con ese motivo.
+- **Ids ya usados.** Al recoger, la central calcula, dentro del rango de la tienda, el máximo id de cada tabla con identidad (`StoreUsedIds`, lectura genérica desde `information_schema`) y el máximo de `sale.internal_number` para `sale_internal_number_seq`. La tienda coloca cada secuencia después de ese valor. Las secuencias ya no retroceden al reiniciar: sin esto, una tienda reinstalada sin ventas locales reutilizaría ids.
+- **Límites.** Como máximo 50 solicitudes PENDING en la central y 5 por número de tienda; al pasarse, `429 TOO_MANY_CONNECTION_REQUESTS`. Una solicitud nueva para un número cierra las PENDING anteriores de ese número como REJECTED con motivo SUPERSEDED. Con esa regla cada número tiene como mucho una PENDING, así que el límite por número no llega a alcanzarse; queda como salvaguarda hasta decidir si se conserva.
+- **Reintentos de la tienda.** Cada 10 segundos mientras no esté conectada: envía la solicitud si aún no se envió, o la reenvía con el mismo secreto si la central responde 404. Mientras la solicitud está pendiente, consulta cada 30 segundos. Un rechazo espera a que la tienda envíe una nueva desde `POST /api/v1/system/connection/request`.
+- **Códigos de error de la tienda.** `last_error` y `reject_reason` guardan códigos, no textos, para que la pantalla los traduzca: CENTRAL_UNREACHABLE, CENTRAL_REFUSED, TOO_MANY_CONNECTION_REQUESTS, REQUEST_NOT_FOUND, NODE_NUMBER_MISMATCH, ACTIVATION_NOT_DELIVERED.
+- **Conexión.** Al recibir su identidad, la tienda la guarda, ajusta sus secuencias y borra la solicitud en curso, porque su secreto ya no sirve. `NODE_NUMBER_MISMATCH` solo aparece si la central devuelve un número distinto al pedido, algo que la aprobación no produce.
+- **Acceso.** `GET /api/v1/system/connection` es público en ambos nodos y devuelve `CENTRAL` en la central. `POST /api/v1/system/connection/request` es público solo en la tienda. Ninguna de las dos rutas expone el secreto. Las rutas de `/api/v1/sync/connection-requests` no llevan privilegio ENDPOINT, y las de `/api/v1/store-connection-requests` sí.
+- **Auditoría.** Central: `STORE_CONNECTION_APPROVED`, `STORE_CONNECTION_REJECTED`, `STORE_NODE_CREDENTIAL_SUSPENDED`, `STORE_NODE_CONNECTED` y `STORE_NODE_BRANCH_CHANGED`. Tienda: `STORE_CONNECTED`. Ningún registro contiene secreto ni token.
+- **Sin cambios en esta decisión.** `POST /api/v1/store-nodes` sigue existiendo para registrar una tienda a mano. Los diagramas de relaciones no se redibujaron.
+- **Pendiente.** No compilado ni probado en esta sesión (sin Maven ni base de datos): `./mvnw verify`, la prueba de Spring Modulith y el arranque de las dos tiendas quedan para verificar. Las filas de privilegio de `POST /api/v1/store-nodes/{id}/activation-code` que ya existan en una base de datos no se borran: el registrador de privilegios solo crea, y ningún endpoint las usa.

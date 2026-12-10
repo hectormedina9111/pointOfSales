@@ -90,6 +90,8 @@ public class MenuSeeder implements ApplicationRunner {
                     "/stores/nodes", "layout-dashboard", 1),
             new MenuDefinition("MENU_STORES_SYNC_STATUS", "MENU_STORES", "sync", "Estado de sincronización",
                     "/stores/sync-status", "refresh", 2),
+            new MenuDefinition("MENU_STORE_CONNECTION_REQUESTS", "MENU_STORES", "sync", "Solicitudes de tiendas",
+                    "/stores/connection-requests", "inbox", 3),
             new MenuDefinition("MENU_SALES", null, "sales", "Ventas", null, "cash-register", 50),
             new MenuDefinition("MENU_SALES_POS", "MENU_SALES", "sales", "Punto de venta", "/sales/pos",
                     "shopping-cart", 1),

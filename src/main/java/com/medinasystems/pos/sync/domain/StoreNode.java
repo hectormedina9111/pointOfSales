@@ -1,6 +1,5 @@
 package com.medinasystems.pos.sync.domain;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 
@@ -18,8 +17,9 @@ import com.medinasystems.pos.shared.BusinessRuleException;
  * ids 1 to 999 999 999, fixed in the code. Store N gets the ids from N x 1 000 000 000 + 1 up to
  * N x 1 000 000 000 + 999 999 999.
  *
- * <p>Two secrets are kept only as SHA-256 hashes: the one-time activation code and the permanent store
- * token. Revoking a store releases its branch, so a replacement store can be registered for it.
+ * <p>The permanent store token is kept only as a SHA-256 hash. It is issued when the store collects its approved
+ * connection request (see {@link #issueCredential}). Revoking a store releases its branch, so a replacement store
+ * can be registered for it.
  */
 @Entity
 @Table(name = "store_node")
@@ -29,7 +29,6 @@ public class StoreNode extends AuditableEntity {
     public static final long RANGE_SIZE = 1_000_000_000L;
     /** Node numbers are stored as SMALLINT. */
     public static final int MAX_NODE_NUMBER = Short.MAX_VALUE;
-    static final Duration ACTIVATION_CODE_TTL = Duration.ofHours(24);
     /** A store whose last heartbeat is older than this is shown as out of sync. */
     static final Duration CONNECTED_WINDOW = Duration.ofMinutes(2);
 
@@ -48,12 +47,6 @@ public class StoreNode extends AuditableEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 15)
     private StoreNodeStatus status;
-
-    @Column(name = "activation_code_hash", length = 64, unique = true)
-    private String activationCodeHash;
-
-    @Column(name = "activation_expires_at")
-    private Instant activationExpiresAt;
 
     @Column(name = "credential_hash", length = 64, unique = true)
     private String credentialHash;
@@ -85,7 +78,7 @@ public class StoreNode extends AuditableEntity {
     protected StoreNode() {
     }
 
-    /** A new store, pending activation. The branch is optional. */
+    /** A new store, not connected yet. The branch is optional. */
     public StoreNode(int nodeNumber, Long branchId) {
         if (nodeNumber < 1 || nodeNumber > MAX_NODE_NUMBER) {
             throw new IllegalArgumentException("Store node number must be between 1 and " + MAX_NODE_NUMBER);
@@ -98,52 +91,35 @@ public class StoreNode extends AuditableEntity {
     }
 
     /**
-     * Creates a new one-time activation code, valid for 24 hours, and returns it in clear. Only its hash is
-     * kept, so the code is shown once. A store that is already active can get a new code to reinstall.
-     */
-    public String generateActivationCode(Clock clock) {
-        String code = StoreTokens.newActivationCode();
-        prepareActivation(StoreTokens.sha256Hex(code), clock.instant());
-        return code;
-    }
-
-    /** Stores the hash of an activation code that expires 24 hours after {@code now}. */
-    public void prepareActivation(String codeHash, Instant now) {
-        if (isRevoked()) {
-            throw new BusinessRuleException("STORE_REVOKED", "The store was revoked and cannot be activated again");
-        }
-        this.activationCodeHash = codeHash;
-        this.activationExpiresAt = now.plus(ACTIVATION_CODE_TTL);
-    }
-
-    /**
-     * Exchanges the activation code for the permanent store token. The code is consumed, so it cannot be used
-     * again. Returns the token in clear; only its hash is kept.
+     * Issues the permanent token of the store and returns it in clear; only its hash is kept. It is issued once, when
+     * the approved store collects its connection. For a replacement this is a new token, so the previous installation
+     * stops working.
      *
-     * @param codeHash SHA-256 of the code the store sent
-     * @throws BusinessRuleException STORE_REVOKED when the store was revoked, or INVALID_ACTIVATION_CODE when
-     *                               the code does not match, is used or has expired
+     * @throws BusinessRuleException STORE_REVOKED when the store was revoked
      */
-    public String activate(String codeHash, Instant now) {
+    public String issueCredential(Instant now) {
         if (isRevoked()) {
             throw new BusinessRuleException("STORE_REVOKED", "The store was revoked and cannot be activated again");
-        }
-        if (codeHash == null || !codeHash.equals(activationCodeHash)
-                || activationExpiresAt == null || !now.isBefore(activationExpiresAt)) {
-            throw new BusinessRuleException("INVALID_ACTIVATION_CODE", "The activation code is invalid or has expired");
         }
         String token = StoreTokens.newStoreToken();
         this.credentialHash = StoreTokens.sha256Hex(token);
-        this.activationCodeHash = null;
-        this.activationExpiresAt = null;
         this.activatedAt = now;
         this.status = StoreNodeStatus.ACTIVE;
         return token;
     }
 
     /**
+     * A replacement for this active store was approved: its current credential stops working at once, so the old
+     * installation can no longer sync. The store waits, pending, until the new installation collects its credential.
+     */
+    public void suspendCredential() {
+        this.credentialHash = null;
+        this.status = StoreNodeStatus.PENDING;
+    }
+
+    /**
      * Revokes the store: its credential stops working and its branch is released, so another store can take
-     * it. Revoking twice does nothing. The activation hash, if any, stays and is refused as STORE_REVOKED.
+     * it. Revoking twice does nothing.
      */
     public void revoke(Instant now) {
         if (isRevoked()) {
@@ -228,10 +204,6 @@ public class StoreNode extends AuditableEntity {
 
     public StoreNodeStatus getStatus() {
         return status;
-    }
-
-    public Instant getActivationExpiresAt() {
-        return activationExpiresAt;
     }
 
     public Instant getActivatedAt() {
