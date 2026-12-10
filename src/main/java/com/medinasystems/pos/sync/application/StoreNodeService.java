@@ -20,7 +20,7 @@ import com.medinasystems.pos.sync.domain.StoreNode;
 import com.medinasystems.pos.sync.infrastructure.StoreNodeRepository;
 import com.medinasystems.pos.sync.infrastructure.SyncDataReader;
 
-/** Central node: registers stores, issues their activation codes and revokes them. */
+/** Central node: registers stores, moves their branch and revokes them. */
 @Service
 @Transactional
 public class StoreNodeService {
@@ -75,15 +75,6 @@ public class StoreNodeService {
         events.publishEvent(AuditEvent.created("STORE_NODE_CREATED", "store_node", saved.getId(),
                 StoreNodeSnapshot.of(saved)));
         return view(saved);
-    }
-
-    /** Issues a new activation code for a pending or active store. The code is returned only here. */
-    public ActivationCodeView generateActivationCode(long id) {
-        StoreNode node = find(id);
-        String code = node.generateActivationCode(clock);
-        events.publishEvent(AuditEvent.created("STORE_NODE_ACTIVATION_CODE_CREATED", "store_node", node.getId(),
-                Map.of("activationExpiresAt", node.getActivationExpiresAt().toString())));
-        return new ActivationCodeView(code, node.getActivationExpiresAt());
     }
 
     /** Revokes a store: its token stops working at once and its branch is released. */

@@ -19,7 +19,7 @@ import com.medinasystems.pos.sync.infrastructure.StoreNodeRepository;
 /**
  * Authenticates store calls on /api/v1/sync/** with the {@code X-Store-Token} header. The token is hashed and
  * looked up among the active stores; the matching store node id goes into the request attribute
- * {@link #STORE_NODE_ATTRIBUTE}. Activation and status are not filtered: see {@link #shouldNotFilter}.
+ * {@link #STORE_NODE_ATTRIBUTE}. Connection requests and status are not filtered: see {@link #shouldNotFilter}.
  * Not a Spring bean: it is registered with its URL pattern in {@link SyncWebConfig}.
  */
 final class StoreTokenAuthenticationFilter extends OncePerRequestFilter {
@@ -27,7 +27,7 @@ final class StoreTokenAuthenticationFilter extends OncePerRequestFilter {
     public static final String STORE_NODE_ATTRIBUTE = StoreCaller.NODE_ATTRIBUTE;
     static final String TOKEN_HEADER = "X-Store-Token";
     private static final String SYNC_PREFIX = "/api/v1/sync/";
-    private static final String ACTIVATE = "/api/v1/sync/activate";
+    private static final String CONNECTION_REQUESTS = "/api/v1/sync/connection-requests";
     private static final String STATUS = "/api/v1/sync/status";
 
     private final StoreNodeRepository nodes;
@@ -41,7 +41,8 @@ final class StoreTokenAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return !path.startsWith(SYNC_PREFIX) || ACTIVATE.equals(path) || STATUS.equals(path);
+        return !path.startsWith(SYNC_PREFIX) || STATUS.equals(path)
+                || path.equals(CONNECTION_REQUESTS) || path.startsWith(CONNECTION_REQUESTS + "/");
     }
 
     @Override

@@ -91,7 +91,7 @@ public class IdRangeSequenceAdjuster {
     }
 
     /** Table name to its sequence, for every identity table of the schema that has one. */
-    private Map<String, String> identitySequences() {
+    Map<String, String> identitySequences() {
         Map<String, String> sequences = new LinkedHashMap<>();
         for (String table : jdbc.queryForList(IDENTITY_TABLES, String.class)) {
             if (FLYWAY_TABLE.equals(table)) {

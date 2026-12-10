@@ -54,8 +54,6 @@ pos:
   sync:
     # Tienda: código para activarse ante la central (solo si la tienda aún no tiene identidad).
     activation-code: ${POS_ACTIVATION_CODE:}
-    # Central, SOLO LOCAL: pares "numeroTienda:codigo" que se preparan al arrancar. Vacío en producción.
-    dev-activation-codes: ${POS_DEV_ACTIVATION_CODES:}
     # Tienda: secuencias con nombre (no identity) que también se mueven al rango del nodo al arrancar.
     extra-sequences:
       - sale_internal_number_seq

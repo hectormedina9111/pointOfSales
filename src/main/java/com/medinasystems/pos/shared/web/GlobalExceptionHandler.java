@@ -28,6 +28,7 @@ import com.medinasystems.pos.shared.ReadOnlyNodeException;
 import com.medinasystems.pos.shared.ResourceNotFoundException;
 import com.medinasystems.pos.shared.ServiceUnavailableException;
 import com.medinasystems.pos.shared.StoreOnlyOperationException;
+import com.medinasystems.pos.shared.TooManyRequestsException;
 
 /**
  * Maps shared exceptions to RFC 9457 problem details. Standard Spring MVC
@@ -93,6 +94,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 LocaleContextHolder.getLocale());
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, detail);
         problem.setTitle(messages.getMessage("title.SERVICE_UNAVAILABLE", null, LocaleContextHolder.getLocale()));
+        problem.setProperty("code", ex.getCode());
+        return problem;
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ProblemDetail handleTooManyRequests(TooManyRequestsException ex) {
+        String detail = messages.getMessage("error." + ex.getCode(), null, ex.getMessage(),
+                LocaleContextHolder.getLocale());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, detail);
+        problem.setTitle(messages.getMessage("title.TOO_MANY_REQUESTS", null, LocaleContextHolder.getLocale()));
         problem.setProperty("code", ex.getCode());
         return problem;
     }

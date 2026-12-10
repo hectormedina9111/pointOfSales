@@ -2,9 +2,9 @@ package com.medinasystems.pos.sync.domain;
 
 /** Life cycle of a store node as the central node sees it. */
 public enum StoreNodeStatus {
-    /** Registered, never activated: it still needs its activation code. */
+    /** Registered but not connected yet: waiting for an approved connection, or for a replacement to collect its credential. */
     PENDING,
-    /** Activated: its credential is valid. */
+    /** Connected: its credential is valid. */
     ACTIVE,
     /** Reserved for the heartbeat (a later step): the store has not synchronized for a while. */
     OUT_OF_SYNC,
