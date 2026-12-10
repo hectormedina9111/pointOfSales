@@ -1821,25 +1821,6 @@
         },
         {
           "v": "4",
-          "name": "Generar código de activación",
-          "method": "POST",
-          "endpoint": "<<baseUrl>>/api/v1/store-nodes/<<storeNodeId>>/activation-code",
-          "params": [],
-          "headers": [],
-          "preRequestScript": "",
-          "testScript": "",
-          "auth": {
-            "authType": "inherit",
-            "authActive": true
-          },
-          "body": {
-            "contentType": null,
-            "body": null
-          },
-          "requestVariables": []
-        },
-        {
-          "v": "4",
           "name": "Revocar tienda",
           "method": "POST",
           "endpoint": "<<baseUrl>>/api/v1/store-nodes/<<storeNodeId>>/revoke",

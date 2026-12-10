@@ -31,7 +31,7 @@ Crea la máquina virtual Ubuntu, instala Docker y levanta la central, la tienda 
 
 Cada nodo tiene su propia IP y su web llama directamente a la API de ese mismo nodo, como si fueran tres máquinas distintas. Las webs están en http://192.168.56.10 (central), http://192.168.56.11 (tienda 1) y http://192.168.56.12 (tienda 2).
 
-Al arrancar, la central crea sola el país Honduras, la empresa de ejemplo, las unidades de medida (UNIT, KG, LB, LT) y los impuestos de Honduras (EXEMPT, ISV15, ISV18). No crea sucursales. Las tiendas 1 y 2 se activan solas y reciben una copia de los datos maestros.
+Al arrancar, la central crea sola el país Honduras, la empresa de ejemplo, las unidades de medida (UNIT, KG, LB, LT) y los impuestos de Honduras (EXEMPT, ISV15, ISV18). No crea sucursales. Las tiendas 1 y 2 envían su solicitud de conexión al arrancar; el administrador las aprueba desde la central y luego reciben una copia de los datos maestros (ver "Tiendas y conexión").
 
 ### 3. Entrar como administrador
 
@@ -53,7 +53,7 @@ Identidad de cada nodo: `GET /api/v1/system/info` (cambiar la IP).
 
 ### 5. Colección Hoppscotch
 
-La colección de pruebas está en [docs/api](docs/api/README.md): `pos-api.hoppscotch.json` (108 peticiones en 10 carpetas) y dos entornos, `pos-local.hoppscotch-env.json` (central) y `pos-store1.hoppscotch-env.json` (tienda 1). Importarla y recorrer las carpetas en orden, de la 1 a la 10.
+La colección de pruebas está en [docs/api](docs/api/README.md): `pos-api.hoppscotch.json` (109 peticiones en 10 carpetas) y dos entornos, `pos-local.hoppscotch-env.json` (central) y `pos-store1.hoppscotch-env.json` (tienda 1). Importarla y recorrer las carpetas en orden, de la 1 a la 10.
 
 | Carpeta | Qué prueba |
 |---|---|
@@ -131,7 +131,7 @@ Los mensajes de error y los textos que ve el usuario salen en español por defec
 - MANAGER, CASHIER y WAREHOUSE_CLERK empiezan sin privilegios. Se configuran con `PUT /api/v1/roles/{id}/privileges` (`{"privilegeCodes": ["GET_USERS", ...]}`); el cambio aplica en la siguiente petición.
 - Los privilegios MENU y ACTION se mantienen con `/api/v1/privileges`. Los ENDPOINT solo se leen.
 - El frontend usa `GET /api/v1/me/menus` para armar el menú y `GET /api/v1/me/privileges` para mostrar u ocultar botones.
-- Menús de las pantallas del frontend, creados al arrancar la central por `MenuSeeder` (no con Flyway) y asignados a ADMIN: `MENU_ORGANIZATION` (`_COUNTRIES`, `_COMPANY`, `_BRANCHES`), `MENU_CATALOG` (`_PRODUCTS`, `_CATEGORIES`, `_UNITS`, `_TAXES`), `MENU_PRICING` (`_PRICE_LISTS`, `_PRICE_CHECK`), `MENU_STORES` (`_NODES`, `_SYNC_STATUS`) y `MENU_AUDIT`.
+- Menús de las pantallas del frontend, creados al arrancar la central por `MenuSeeder` (no con Flyway) y asignados a ADMIN: `MENU_ORGANIZATION` (`_COUNTRIES`, `_COMPANY`, `_BRANCHES`), `MENU_CATALOG` (`_PRODUCTS`, `_CATEGORIES`, `_UNITS`, `_TAXES`), `MENU_PRICING` (`_PRICE_LISTS`, `_PRICE_CHECK`), `MENU_STORES` (`_NODES`, `_SYNC_STATUS`), `MENU_STORE_CONNECTION_REQUESTS` (Solicitudes de tiendas) y `MENU_AUDIT`.
 - Las rutas públicas (`/api/v1/auth/**`, `/api/v1/system/**`) y las del propio usuario (`/api/v1/me/**`) no requieren privilegio.
 
 ### Organización y auditoría
@@ -198,22 +198,26 @@ Las ventas cobradas y las sesiones de caja de cada tienda suben a la central por
 - **Consulta en la central.** `GET /api/v1/sales` y `GET /api/v1/cash-sessions` muestran la sucursal de cada documento (`branchId`) y aceptan el filtro `branchId`.
 - **Pruebas.** Carpeta 9 de Hoppscotch, en la central: "Ventas de todas las tiendas" y "Sesiones de caja de todas las tiendas". Con la tienda 1 sin internet, las ventas se siguen cobrando; al volver, aparecen en la central.
 
-### Tiendas y activación
+### Tiendas y conexión
 
-Cada tienda tiene su propio servidor y se activa ante la central una sola vez. La central le asigna su número y su rango de ids (tienda N: desde N × 1 000 000 000 + 1).
+Cada tienda tiene su propio servidor y se conecta a la central una sola vez. No hay códigos de activación: la tienda envía una **solicitud de conexión** y un administrador la aprueba. La central le asigna su número y su rango de ids (tienda N: desde N × 1 000 000 000 + 1). Detalle en `docs/plan.md`, "Alta de una tienda nueva: solicitud y aprobación".
 
-**En local.** La central crea al arrancar las tiendas 1 y 2 con los códigos de `POS_DEV_ACTIVATION_CODES` (por defecto `1:STORE1-DEV-CODE,2:STORE2-DEV-CODE`). Cada tienda toma su código de `POS_ACTIVATION_CODE` y se activa sola al arrancar, en segundo plano (`Store node 1 activated` en su log). Las tiendas de desarrollo se crean **sin sucursal**. Los códigos de desarrollo son solo para local.
+**Alta de una tienda (local o real).**
 
-**Alta de una tienda real.**
+1. En el servidor de la tienda, configura el perfil `store`, la base de datos, `POS_NODE_NUMBER` (el número que asignó la central; si no coincide, la tienda no guarda su identidad) y `POS_CENTRAL_URL`. Arranca la tienda.
+2. La tienda envía su solicitud a la central con su número, el nombre del equipo, la versión y un **código de verificación** de 6 caracteres. Lo escribe en su log (`Connection request sent; verification code ABC123`) y lo muestra en `GET /api/v1/system/connection` mientras espera.
+3. En la central, el administrador abre **Solicitudes de tiendas** (`GET /api/v1/store-connection-requests?status=PENDING`), compara el código con el de la tienda y aprueba con `POST /api/v1/store-connection-requests/{id}/approve` (con `{"branchId": <id>}`; es obligatorio si la tienda aún no tiene sucursal) o rechaza con `POST /api/v1/store-connection-requests/{id}/reject` y `{"reason": "..."}`.
+4. La tienda pregunta a la central cada 30 segundos. Al ser aprobada recibe sus credenciales una sola vez, ajusta sus secuencias y queda conectada (`Store node 1 connected` en su log).
 
-1. En la central, un administrador registra la tienda: `POST /api/v1/store-nodes` con `{"branchId": <id de la sucursal>}`. La respuesta trae `nodeNumber` y el rango de ids.
-2. Genera el código de activación: `POST /api/v1/store-nodes/{id}/activation-code`. Se muestra una sola vez y vence en 24 horas.
-3. En el servidor de la tienda, configura el perfil `store`, la base de datos y `POS_NODE_NUMBER` (el número que asignó la central; si no coincide, la tienda no guarda su identidad), `POS_CENTRAL_URL` y `POS_ACTIVATION_CODE`.
-4. Arranca la tienda. Si la central no responde, reintenta cada 10 segundos durante unos 5 minutos. Si el código venció o fue rechazado, el log lo indica y hay que generar otro.
+Si la central no responde, la tienda reintenta cada 10 segundos. Si la solicitud fue rechazada, la tienda muestra el motivo, y desde su propia pantalla (`POST /api/v1/system/connection/request`) puede enviar una nueva, sin credenciales. Una tienda ya conectada no envía solicitudes: responde 409 `STORE_ALREADY_CONNECTED`.
 
-**Asignar o cambiar la sucursal de una tienda.** Desde la central, con `PUT /api/v1/store-nodes/{id}/branch` y el cuerpo `{"branchId": <id de la sucursal>}`. Para quitarla, envía `{"branchId": null}`. La tienda recibe el cambio en su siguiente latido, en unos 30 segundos. A partir de ese momento, la tienda atiende a los usuarios de esa sucursal. Una sucursal pertenece a una sola tienda, y una tienda revocada no se reasigna. Las tiendas de desarrollo se registran solas antes de que exista ninguna sucursal, por eso necesitan esta asignación.
+**Reinstalar una tienda.** La tienda reinstalada envía una solicitud con su mismo número. Al aprobarla, la central marca la solicitud como reemplazo (`replacesActiveNode`) y deja sin efecto de inmediato las credenciales anteriores, así que la instalación vieja deja de sincronizar. La nueva recibe un token propio y los últimos ids que esa tienda ya subió, para seguir la numeración sin chocar con sus documentos anteriores.
 
-**Revocar una tienda.** `POST /api/v1/store-nodes/{id}/revoke` deja de aceptar su token de inmediato y libera su sucursal. Una tienda revocada no vuelve a activarse.
+**Local.** Las tiendas de `docker compose` y de Vagrant se aprueban igual que en producción, desde la central. Ya no hay códigos de desarrollo.
+
+**Asignar o cambiar la sucursal de una tienda.** Desde la central, con `PUT /api/v1/store-nodes/{id}/branch` y el cuerpo `{"branchId": <id de la sucursal>}`. Para quitarla, envía `{"branchId": null}`. La tienda recibe el cambio en su siguiente latido, en unos 30 segundos. A partir de ese momento, la tienda atiende a los usuarios de esa sucursal. Una sucursal pertenece a una sola tienda, y una tienda revocada no se reasigna.
+
+**Revocar una tienda.** `POST /api/v1/store-nodes/{id}/revoke` deja de aceptar su token de inmediato y libera su sucursal. Una tienda revocada no vuelve a conectarse.
 
 **Token de la tienda.** Las llamadas de la tienda a la central llevan la cabecera `X-Store-Token`. La central guarda solo su SHA-256; la tienda lo guarda en claro en `store_identity`, en su propia base de datos.
 
