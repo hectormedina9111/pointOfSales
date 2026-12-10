@@ -62,6 +62,8 @@ Vagrant.configure("2") do |config|
     cd /vagrant
     # Entorno local: si no hay .env, se crea desde .env.example (valores de desarrollo).
     if [ ! -f .env ]; then cp .env.example .env; fi
+    # Docker Compose deja el \r de un .env con finales de línea de Windows dentro de cada valor.
+    sed -i 's/\r$//' .env
     # La web solo se levanta si el repositorio del frontend está disponible.
     if [ -f /pointOfSales-frontend/Dockerfile ]; then
       docker compose --profile web up -d --build

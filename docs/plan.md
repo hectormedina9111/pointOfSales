@@ -101,7 +101,7 @@ Son 50 requerimientos en 15 módulos; la prioridad indica si entran en el MVP (A
 | RF-46 | Crédito (segunda fase) | Vender al crédito respetando el límite del cliente, generar cuentas por cobrar con vencimiento y registrar abonos | Media |
 | RF-47 | Crédito (segunda fase) | Reportes de antigüedad de saldos y estado de cuenta por cliente | Media |
 | RF-48 | Sin conexión | Cada tienda opera con su propio servidor y sigue vendiendo sin internet; sincroniza con la central al volver la conexión | Media |
-| RF-49 | Sincronización | Dar de alta una tienda con un código de activación de un solo uso, sin configurar IP ni rangos a mano, y revocar su acceso desde la central | Alta |
+| RF-49 | Sincronización | Dar de alta una tienda con una solicitud de conexión aprobada desde la central (sin códigos ni configurar IP o rangos a mano), reinstalarla sin perder su numeración y revocar su acceso desde la central | Alta |
 | RF-50 | Sincronización | Mostrar en la central el estado de sincronización de cada tienda (cambios por descargar, registros por subir, cuadre diario) y alertar retrasos o descuadres | Alta |
 
 ## Requerimientos no funcionales
@@ -262,12 +262,15 @@ En pantalla, el id se puede mostrar como `3-1042` (número de tienda y correlati
 
 **La tienda siempre inicia la comunicación.** La central tiene una dirección fija y conocida (por ejemplo `central.empresa.com`); las tiendas no necesitan IP pública, puertos abiertos ni VPN. Así funciona aunque el internet de la tienda tenga IP dinámica, y el servidor de la tienda no queda expuesto a internet. La central nunca necesita saber la IP de una tienda.
 
-**Alta de una tienda nueva**
+**Alta de una tienda nueva: solicitud y aprobación** (decisión del 9 de diciembre de 2026; reemplaza a los códigos de activación)
 
-1. Un administrador registra la tienda en la central. La central crea su `store_node` (número y rango de ids) y genera un código de activación de un solo uso que vence en 24 horas.
-2. El instalador de la tienda (Docker Compose) pide dos datos: la dirección de la central y el código de activación.
-3. La tienda canjea el código por credenciales permanentes propias. Desde ese momento la central sabe quién es en cada conexión y puede revocar esas credenciales, por ejemplo si roban el equipo.
-4. La tienda descarga la carga inicial completa: su `store_node`, catálogo, precios, impuestos, usuarios, clientes y los rangos CAI de sus cajas. Al terminar, ajusta sus secuencias a su rango y queda lista para vender.
+1. La tienda arranca sin identidad y envía a la central una **solicitud de conexión**: su número de nodo configurado (`POS_NODE_NUMBER`), nombre del equipo, IP, versión y un **código de verificación** corto que genera ella misma. No necesita credenciales ni clave: desde la tienda siempre se puede enviar o reenviar la solicitud.
+2. La central guarda la solicitud como pendiente (`store_connection_request`). La web de la tienda muestra "Esperando aprobación de la central" con el código de verificación.
+3. En la central, el administrador abre **Solicitudes de tiendas**, compara el código de verificación con el que muestra la tienda y **aprueba** (eligiendo la sucursal) o **rechaza** con motivo. Si ya existe una tienda activa con ese número, la aprobación es un **reemplazo** (reinstalación): la central revoca las credenciales anteriores.
+4. La tienda consulta su solicitud cada 30 segundos. Al verla aprobada recibe una sola vez sus credenciales permanentes y su identidad (número, rango de ids, sucursal) y, en un reemplazo, los **últimos ids que esa tienda ya subió** por tabla y secuencia, para seguir la numeración sin chocar con sus documentos anteriores.
+5. La tienda descarga la carga inicial completa, ajusta sus secuencias y queda lista para vender. Desde ese momento la central puede revocar sus credenciales.
+
+Lo mismo aplica en el entorno local: las dos tiendas de Vagrant se aprueban a mano desde la central.
 
 **Ciclo de sincronización**
 
@@ -1191,7 +1194,7 @@ Para simular un corte de internet, se desconecta una tienda de la red `wan` (`do
 
 **Arranque automático de las tiendas**
 
-Con el perfil `dev`, la central siembra las dos tiendas registradas (nodo 1 y nodo 2, cada una con su sucursal) con códigos de activación fijos que solo existen en desarrollo. Cada tienda recibe su código por variable de entorno, se activa sola al arrancar y hace la carga inicial. En producción, el alta sigue el flujo normal con código de un solo uso.
+Las tiendas del entorno local se dan de alta igual que en producción: envían su solicitud al arrancar y se aprueban desde la central (Solicitudes de tiendas). Ya no hay códigos de activación de desarrollo.
 
 **Archivos del entorno**
 

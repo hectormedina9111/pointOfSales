@@ -15,4 +15,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties("pos.sync")
 public record SyncProperties(String activationCode, String devActivationCodes, List<String> extraSequences) {
+
+    /**
+     * Trims the codes: an .env file saved with Windows line endings leaves a trailing carriage return in the value,
+     * and a code with it never matches the one prepared on the central node.
+     */
+    public SyncProperties {
+        activationCode = activationCode == null ? null : activationCode.strip();
+        devActivationCodes = devActivationCodes == null ? null : devActivationCodes.strip();
+    }
 }
