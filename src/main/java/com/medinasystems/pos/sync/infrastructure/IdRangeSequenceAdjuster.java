@@ -41,19 +41,28 @@ public class IdRangeSequenceAdjuster {
         this.extraSequences = properties.extraSequences() == null ? List.of() : List.copyOf(properties.extraSequences());
     }
 
+    /** Store side, without ids known from the central node: see {@link #adjust(long, long, Map)}. */
+    public void adjust(long rangeStart, long rangeEnd) {
+        adjust(rangeStart, rangeEnd, Map.of());
+    }
+
     /**
-     * Store side. Sets each sequence to the larger of the range start and the first id after the highest id already used
-     * inside the range, then caps it at the range end. A named sequence has no table to read the highest id from, so it
-     * is moved from its own state: its next value, but never below the range start.
+     * Store side. Sets each sequence to the first free id of its range: after the highest id already used inside the
+     * range, and after the highest id the central node reports as used for it ({@code usedIds}, keyed by table or
+     * sequence name; a replacement store needs it for the ids it uploaded before). A sequence never moves backwards, so a
+     * restart keeps the position it reached. Then it caps each sequence at the range end. A named sequence has no table
+     * to read the highest id from, so it is moved from its own state, never below the range start.
      *
      * @throws IllegalStateException when a name is not safe to put in SQL, or the range is exhausted
      */
-    public void adjust(long rangeStart, long rangeEnd) {
+    public void adjust(long rangeStart, long rangeEnd, Map<String, Long> usedIds) {
         for (Map.Entry<String, String> identity : identitySequences().entrySet()) {
             String table = identity.getKey();
             String sequence = identity.getValue();
             long next = jdbc.queryForObject("SELECT COALESCE(MAX(id) + 1, ?) FROM \"" + table
                     + "\" WHERE id BETWEEN ? AND ?", Long.class, rangeStart, rangeStart, rangeEnd);
+            next = Math.max(next, firstFreeAfter(usedIds, table));
+            next = Math.max(next, nextValue(sequence));
             if (next > rangeEnd) {
                 throw new IllegalStateException("The id range is exhausted for table " + table);
             }
@@ -61,7 +70,7 @@ public class IdRangeSequenceAdjuster {
             cap(sequence, rangeEnd);
         }
         for (String sequence : extraSequences) {
-            adjustNamed(sequence, rangeStart, rangeEnd);
+            adjustNamed(sequence, rangeStart, rangeEnd, usedIds);
         }
     }
 
@@ -81,13 +90,19 @@ public class IdRangeSequenceAdjuster {
         }
     }
 
-    private void adjustNamed(String sequence, long rangeStart, long rangeEnd) {
-        long next = Math.max(rangeStart, nextValue(sequence));
+    private void adjustNamed(String sequence, long rangeStart, long rangeEnd, Map<String, Long> usedIds) {
+        long next = Math.max(rangeStart, Math.max(nextValue(sequence), firstFreeAfter(usedIds, sequence)));
         if (next > rangeEnd) {
             throw new IllegalStateException("The id range is exhausted for sequence " + sequence);
         }
         setNext(sequence, next);
         cap(sequence, rangeEnd);
+    }
+
+    /** The first id after the highest one the central node reports as used under this name, or 0 when none. */
+    private static long firstFreeAfter(Map<String, Long> usedIds, String name) {
+        Long used = usedIds.get(name);
+        return used == null ? 0L : used + 1;
     }
 
     /** Table name to its sequence, for every identity table of the schema that has one. */

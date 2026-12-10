@@ -31,6 +31,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import com.medinasystems.pos.security.application.CorsProperties;
 import com.medinasystems.pos.security.application.SecurityProperties;
 import com.medinasystems.pos.security.application.TokenService;
+import com.medinasystems.pos.shared.NodeProperties;
 
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
@@ -39,7 +40,8 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder,
                                             ProblemJsonWriter problems, CorsProperties corsProperties,
-                                            CorsConfigurationSource corsConfigurationSource) throws Exception {
+                                            CorsConfigurationSource corsConfigurationSource,
+                                            NodeProperties node) throws Exception {
         if (corsProperties.allowedOrigins().isEmpty()) {
             http.cors(cors -> cors.disable());
         } else {
@@ -48,19 +50,26 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh",
-                                "/api/v1/auth/logout").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/system/info", "/swagger-ui.html", "/swagger-ui/**",
-                                "/v3/api-docs/**", "/actuator/health/**").permitAll()
-                        .requestMatchers("/error").permitAll()
-                        // CORS preflight requests carry no credentials; the browser sends them before the real call.
-                        .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
-                        // Sync routes: the status route needs a user token; the rest are authenticated
-                        // by the store token in StoreTokenAuthenticationFilter, or are public (activation).
-                        .requestMatchers(HttpMethod.GET, "/api/v1/sync/status").authenticated()
-                        .requestMatchers("/api/v1/sync/**").permitAll()
-                        .anyRequest().authenticated())
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh",
+                                    "/api/v1/auth/logout").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/v1/system/info", "/swagger-ui.html",
+                                    "/swagger-ui/**", "/v3/api-docs/**", "/actuator/health/**").permitAll()
+                            .requestMatchers("/error").permitAll()
+                            // CORS preflight requests carry no credentials; the browser sends them before the real call.
+                            .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
+                            // The connection status reveals no secret, on either node.
+                            .requestMatchers(HttpMethod.GET, "/api/v1/system/connection").permitAll()
+                            // Sync routes: the status route needs a user token; the rest are authenticated
+                            // by the store token in StoreTokenAuthenticationFilter, or are public (connection requests).
+                            .requestMatchers(HttpMethod.GET, "/api/v1/sync/status").authenticated()
+                            .requestMatchers("/api/v1/sync/**").permitAll();
+                    if (node.isStore()) {
+                        // A store asks again for its connection without credentials, since it has none yet.
+                        auth.requestMatchers(HttpMethod.POST, "/api/v1/system/connection/request").permitAll();
+                    }
+                    auth.anyRequest().authenticated();
+                })
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(jwtAuthenticationConverter()))
                         .authenticationEntryPoint((request, response, ex) -> unauthorized(problems, request, response)))

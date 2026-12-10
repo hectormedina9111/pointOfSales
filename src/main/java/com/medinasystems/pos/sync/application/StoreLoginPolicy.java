@@ -32,7 +32,7 @@ public class StoreLoginPolicy implements LoginPolicy {
     @Override
     @Transactional(readOnly = true)
     public void checkCanLogin(long userId, Set<Long> branchIds) {
-        // Before activation there is no identity and no replicated user, so nothing is restricted yet.
+        // Before the store is connected there is no identity and no replicated user, so nothing is restricted yet.
         Long storeBranchId = identities.findFirstByOrderByIdAsc()
                 .map(StoreIdentity::getBranchId)
                 .orElse(null);
