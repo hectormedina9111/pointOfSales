@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,6 +31,7 @@ import com.medinasystems.pos.sync.application.ConnectionSubmission;
  */
 @RestController
 @RequestMapping("/api/v1/sync/connection-requests")
+@Profile("central")
 @CentralOnly
 public class ConnectionRequestController {
 
