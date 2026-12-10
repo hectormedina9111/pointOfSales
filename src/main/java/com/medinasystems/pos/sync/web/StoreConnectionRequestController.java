@@ -9,6 +9,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,6 +29,7 @@ import com.medinasystems.pos.sync.domain.ConnectionRequestStatus;
  */
 @RestController
 @RequestMapping("/api/v1/store-connection-requests")
+@Profile("central")
 @CentralOnly
 public class StoreConnectionRequestController {
 
