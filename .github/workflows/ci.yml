@@ -11,11 +11,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-
+      # Mismo contenedor y mismo script que en la máquina virtual de Vagrant, para que el resultado se reproduzca.
       - name: Compilar y ejecutar pruebas
-        run: chmod +x mvnw && ./mvnw -B verify
+        run: scripts/run-tests.sh

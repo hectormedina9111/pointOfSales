@@ -1626,6 +1626,58 @@ El producto define cómo maneja la serie (`product.serial_mode`, reemplaza a `tr
 - [ ] La central ve las existencias de todas las sucursales; cada tienda solo la suya.
 - [ ] El listado de existencias muestra los productos bajo el mínimo.
 
+## Etapa 2: pruebas
+
+Decidido el 12 de diciembre de 2026, al cerrar la construcción (etapa 1). Base: el documento del responsable "Estrategia de pruebas" (12 de diciembre de 2026), con los ajustes acordados en el chat.
+
+### Decisiones
+
+| Tema | Decisión |
+| --- | --- |
+| Tipos de prueba | Unitarias (backend y frontend), integración del backend y extremo a extremo |
+| Herramientas | Backend: JUnit 5, AssertJ, Mockito; integración con `@SpringBootTest`, Testcontainers (PostgreSQL real) y Spring Modulith Test. Frontend: Vitest. Extremo a extremo: Playwright (TypeScript) |
+| Cobertura | 80 % en los paquetes `domain`, medida con JaCoCo sumando unitarias e integración; el CI falla por debajo |
+| Dónde viven | Backend en `pointOfSales/src/test`; frontend en `pointOfSales-frontend`; extremo a extremo en `pointOfSales/e2e/`, junto al docker compose |
+| Navegadores | Chromium en cada Pull Request; Chrome, Firefox y Edge cada noche |
+| Ambiente E2E | Docker compose con bases limpias en cada corrida (en el CI y en el equipo); las dos tiendas se aprueban por API antes de las pruebas |
+| Nota de crédito (UT-09) | Se prueban el uso parcial (deja saldo) y el completo (queda usada) |
+
+### Ajustes a pruebas que no se pueden hacer tal como están escritas
+
+- **E2E-05 (devolución de otro día):** la prueba prepara una venta "de ayer" cambiando su fecha de pago en la base de la tienda antes de empezar.
+- **E2E-07 (venta sin internet):** se usa el script que ya existe, `scripts/simulate-outage.sh <store1|store2> <down|up>`, que desconecta la tienda de la red de la central y la vuelve a conectar.
+- **E2E-01 y el resto:** cada corrida empieza con bases limpias y una contraseña inicial de pruebas (`POS_ADMIN_INITIAL_PASSWORD`).
+
+### Cómo se ejecutan (reproducible)
+
+Las pruebas del backend corren siempre en el mismo contenedor con el JDK 25 (`scripts/run-tests.sh`), así que dan el mismo resultado en la máquina virtual de Vagrant, en el CI y en cualquier equipo con Docker, sin instalar Java:
+
+- Desde Windows: `vagrant ssh -c "cd /vagrant && scripts/run-tests.sh unit"` (solo unitarias) o `vagrant ssh -c "cd /vagrant && scripts/run-tests.sh"` (unitarias e integración).
+- El CI ejecuta el mismo script en cada Pull Request.
+- Las pruebas de integración crean sus bases PostgreSQL temporales con Testcontainers usando el Docker de la máquina; no tocan las bases de la central ni de las tiendas.
+- También se pueden correr en Windows con `./mvnw test` (JDK 25) y Docker Desktop, pero la referencia es el script.
+
+### Orden de trabajo
+
+1. **Fase 1, unitarias del backend:** UT-01 a UT-06, UT-08 a UT-10 y las nuevas:
+   - UT-13: reparto del descuento al devolver.
+   - UT-14: serie manual no repetida.
+   - UT-15: arqueo y reglas de caja.
+   - UT-16: bloqueo y contraseñas del usuario.
+   - UT-17: ciclo de vida de la tienda y de la solicitud de conexión.
+   - UT-18: reglas del cliente.
+   - UT-19: reglas de transferencias y estados de seriales.
+   - UT-20: validación de características de equipos.
+
+   Se hace una prueba por Pull Request, empezando por UT-01.
+2. **Fase 2, integración:** IT-01 a IT-06 e IT-11 a IT-13. Al terminar se mide la cobertura combinada y se rellenan las clases de `domain` bajo el 80 %.
+3. **Fase 3, extremo a extremo de prioridad alta:** E2E-01, 02, 03, 05, 06 y 07.
+4. **Fase 4:** unitarias del frontend (UT-F1 a UT-F5) y el resto de prioridad media:
+   - Unitarias: UT-07, UT-11 y UT-12.
+   - Integración: IT-07 a IT-10, IT-14 e IT-15.
+   - Extremo a extremo: E2E-04, 08, 09 y 10.
+   - Nuevas: transferencias, uso de la nota de crédito en la central, reinstalación de una tienda y transferencia entre tiendas de extremo a extremo.
+
 ## Decisiones y preguntas abiertas
 
 Las respuestas del 16 de octubre fijan diez decisiones; quedan siete preguntas por cerrar antes de escribir código.

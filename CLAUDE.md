@@ -71,9 +71,9 @@ Reglas permanentes para trabajar en este repositorio. El plan completo (requerim
 
 ## Pruebas
 
-- **Dos etapas:** primero solo se programa todo el proyecto, **sin escribir pruebas nuevas**. Las pruebas se escriben en una segunda etapa, al terminar el proyecto, siguiendo las reglas de esta sección. Mientras tanto no hay pruebas en el repositorio y el CI solo compila: `./mvnw verify` debe compilar sin errores.
+- **Dos etapas:** la etapa 1 (construcción) terminó el 11 de diciembre de 2026. Desde el 12 de diciembre de 2026 estamos en la **etapa 2 (pruebas)**, con el plan de "Etapa 2: pruebas" en `docs/plan.md`; las pruebas se escriben siguiendo las reglas de esta sección.
 
-Reglas para la segunda etapa:
+Reglas de la etapa 2:
 
 - Toda regla de negocio tiene prueba unitaria; los endpoints tienen pruebas de integración con Testcontainers.
 - Cada endpoint se prueba con un usuario que tiene el privilegio y con uno que no.
@@ -86,7 +86,7 @@ Reglas para la segunda etapa:
 - MVP del frontend: terminado el 24 de noviembre de 2026.
 - MVP 3A (caja y venta): terminado el 25 de noviembre de 2026.
 - MVP 3B (devoluciones y notas de crédito): programado el 25 de noviembre de 2026; en revisión.
-- Alcance actual: **MVP 4: inventario** (ver "MVP 4: inventario" en `docs/plan.md`), en este repositorio y en `pointOfSales-frontend`. Las ventas pagadas no se anulan nunca. Solo ventas de contado: el crédito queda para una segunda fase. No implementar 3C (facturación fiscal) sin que se pida.
+- Alcance actual: **etapa 2, pruebas** (ver "Etapa 2: pruebas" en `docs/plan.md`). No se agregan funcionalidades nuevas sin que se pidan; si una prueba encuentra un error, se corrige en su propio Pull Request.
 - Seguir el orden de trabajo del MVP y verificar contra sus criterios de aceptación.
 - Cambios pequeños y enfocados; un commit por paso lógico, con mensaje en inglés en modo imperativo (`Add product search by barcode`).
 - Si una decisión no está en el plan o lo contradice, preguntar antes de implementarla y, una vez decidida, actualizar `docs/plan.md`.
@@ -119,7 +119,8 @@ Reglas para la segunda etapa:
 
 - `vagrant up`: crea la máquina virtual y levanta central y tiendas.
 - `docker compose up -d`: levanta los contenedores (dentro de la VM).
-- `./mvnw verify` (Git Bash) o `mvnw.cmd verify` (PowerShell): compila y ejecuta todas las pruebas.
+- `vagrant ssh -c "cd /vagrant && scripts/run-tests.sh"`: ejecuta todas las pruebas del backend en la máquina virtual, en el mismo contenedor que el CI (`unit` para solo las unitarias). Es la forma reproducible.
+- `./mvnw verify` (Git Bash) o `mvnw.cmd verify` (PowerShell): compila y ejecuta todas las pruebas en Windows (requiere Docker Desktop para las de integración).
 - La VM usa tres IPs privadas, una por nodo (no `localhost`): central `192.168.56.10`, tienda 1 `192.168.56.11`, tienda 2 `192.168.56.12`.
 - Swagger: central `http://192.168.56.10:8080/swagger-ui.html`, tienda 1 `http://192.168.56.11:8080/swagger-ui.html`, tienda 2 `http://192.168.56.12:8080/swagger-ui.html`.
 - Webs: central `http://192.168.56.10`, tienda 1 `http://192.168.56.11`, tienda 2 `http://192.168.56.12`.
