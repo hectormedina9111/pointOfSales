@@ -12,7 +12,8 @@
 #
 # Las pruebas de integración usan Testcontainers: el contenedor recibe el socket de Docker de la máquina
 # para crear sus bases PostgreSQL temporales al lado. Las dependencias de Maven se guardan en el volumen
-# "pos-maven-cache", así que solo la primera corrida las descarga.
+# "pos-maven-cache", así que solo la primera corrida las descarga. Con MAVEN_CACHE=<carpeta> se usa esa carpeta en su
+# lugar (el CI la guarda entre corridas para no descargar todo cada vez).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -25,7 +26,7 @@ esac
 
 docker run --rm \
   -v "$PWD":/workspace \
-  -v pos-maven-cache:/root/.m2 \
+  -v "${MAVEN_CACHE:-pos-maven-cache}":/root/.m2 \
   -v /var/run/docker.sock:/var/run/docker.sock \
   --add-host host.docker.internal:host-gateway \
   -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal \

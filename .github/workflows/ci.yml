@@ -11,6 +11,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Guarda Maven y las dependencias entre corridas: descargarlos cada vez provocaba errores 429 del repositorio.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2
+          key: maven-${{ hashFiles('pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-
+
       # Mismo contenedor y mismo script que en la máquina virtual de Vagrant, para que el resultado se reproduzca.
       - name: Compilar y ejecutar pruebas
-        run: scripts/run-tests.sh
+        run: mkdir -p ~/.m2 && MAVEN_CACHE=$HOME/.m2 scripts/run-tests.sh
+
+      # El contenedor escribe la caché como root; se devuelve al usuario del runner para poder guardarla.
+      - name: Preparar la caché de Maven
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" ~/.m2
