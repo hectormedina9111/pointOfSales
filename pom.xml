@@ -18,6 +18,8 @@
     <description>Point of sale backend: central and store nodes</description>
 
     <properties>
+        <!-- Vacío por defecto; JaCoCo lo completará cuando se agregue. -->
+        <argLine></argLine>
         <java.version>25</java.version>
         <spring-modulith.version>2.1.1</spring-modulith.version>
         <springdoc.version>3.1.1</springdoc.version>
@@ -131,6 +133,27 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!-- Expone la ruta del jar de Mockito como propiedad (org.mockito:mockito-core:jar). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Mockito se carga como agente al arrancar las pruebas, en vez de engancharse solo en caliente: en Java 21+
+                 ese enganche puede fallar según el entorno (pasó en la máquina virtual) y Java lo va a prohibir. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                </configuration>
             </plugin>
         </plugins>
     </build>
