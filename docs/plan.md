@@ -1645,8 +1645,17 @@ Decidido el 12 de diciembre de 2026, al cerrar la construcción (etapa 1). Base:
 ### Ajustes a pruebas que no se pueden hacer tal como están escritas
 
 - **E2E-05 (devolución de otro día):** la prueba prepara una venta "de ayer" cambiando su fecha de pago en la base de la tienda antes de empezar.
-- **E2E-07 (venta sin internet):** se crea un script que desconecta la tienda de la red de la central y la vuelve a conectar.
+- **E2E-07 (venta sin internet):** se usa el script que ya existe, `scripts/simulate-outage.sh <store1|store2> <down|up>`, que desconecta la tienda de la red de la central y la vuelve a conectar.
 - **E2E-01 y el resto:** cada corrida empieza con bases limpias y una contraseña inicial de pruebas (`POS_ADMIN_INITIAL_PASSWORD`).
+
+### Cómo se ejecutan (reproducible)
+
+Las pruebas del backend corren siempre en el mismo contenedor con el JDK 25 (`scripts/run-tests.sh`), así que dan el mismo resultado en la máquina virtual de Vagrant, en el CI y en cualquier equipo con Docker, sin instalar Java:
+
+- Desde Windows: `vagrant ssh -c "cd /vagrant && scripts/run-tests.sh unit"` (solo unitarias) o `vagrant ssh -c "cd /vagrant && scripts/run-tests.sh"` (unitarias e integración).
+- El CI ejecuta el mismo script en cada Pull Request.
+- Las pruebas de integración crean sus bases PostgreSQL temporales con Testcontainers usando el Docker de la máquina; no tocan las bases de la central ni de las tiendas.
+- También se pueden correr en Windows con `./mvnw test` (JDK 25) y Docker Desktop, pero la referencia es el script.
 
 ### Orden de trabajo
 
