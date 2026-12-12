@@ -1646,6 +1646,7 @@ Decidido el 12 de diciembre de 2026, al cerrar la construcción (etapa 1). Base:
 
 - **E2E-05 (devolución de otro día):** la prueba prepara una venta "de ayer" cambiando su fecha de pago en la base de la tienda antes de empezar.
 - **E2E-07 (venta sin internet):** se usa el script que ya existe, `scripts/simulate-outage.sh <store1|store2> <down|up>`, que desconecta la tienda de la red de la central y la vuelve a conectar.
+- **UT-02 (resolución de precio):** el caso "ignora listas de otro país" no aplica: cada central maneja un solo país (`SINGLE_COUNTRY_ONLY`), así que no puede existir una lista de otro país. En su lugar se prueba el orden de búsqueda: lista del cliente → lista de la sucursal → precio base.
 - **E2E-01 y el resto:** cada corrida empieza con bases limpias y una contraseña inicial de pruebas (`POS_ADMIN_INITIAL_PASSWORD`).
 
 ### Cómo se ejecutan (reproducible)
