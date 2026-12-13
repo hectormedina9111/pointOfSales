@@ -6,7 +6,7 @@ import { admin, nodes } from '../support/env';
 import { t } from '../support/i18n';
 import { setOutage } from '../support/outage';
 import { signInAsAdmin } from '../support/pages';
-import { addPayment, makeCashOrder, openCashSession } from '../support/sale';
+import { addPayment, closeLeftoverSession, makeCashOrder, openCashSession } from '../support/sale';
 import { stack } from '../support/stack';
 
 /**
@@ -30,6 +30,7 @@ test('E2E-07: a store sells without internet and the sale reaches the central no
     });
 
     await test.step('store 1 still opens the cash session and sells', async () => {
+      await closeLeftoverSession(nodes.store1.api, admin.username);
       await openCashSession(store1, nodes.store1.web, register.name, '0.00');
       await makeCashOrder(store1, nodes.store1.web, [{ sku: product.sku, quantity: 2 }]);
       await addPayment(store1, { method: 'Efectivo', amount: '115.00', received: '115.00' });
