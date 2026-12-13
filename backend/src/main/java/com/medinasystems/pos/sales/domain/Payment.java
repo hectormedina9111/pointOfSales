@@ -46,6 +46,13 @@ public class Payment extends AuditableEntity {
     @Column(name = "credit_note_id")
     private Long creditNoteId;
 
+    /**
+     * Number of that credit note, as the cashier gave it. Kept here because a note issued by another store reaches
+     * this one only later, by sync, and the ticket printed at the moment of payment must show it.
+     */
+    @Column(name = "credit_note_number", length = 60)
+    private String creditNoteNumber;
+
     /** Idempotency key of the redemption that took the amount from the note. */
     @Column(name = "redemption_key", length = 100)
     private String redemptionKey;
@@ -62,6 +69,7 @@ public class Payment extends AuditableEntity {
         this.cardLast4 = draft.cardLast4();
         this.paidAt = paidAt;
         this.creditNoteId = draft.creditNoteId();
+        this.creditNoteNumber = draft.creditNoteId() == null ? null : draft.creditNoteNumber();
         this.redemptionKey = draft.redemptionKey();
     }
 
@@ -91,6 +99,10 @@ public class Payment extends AuditableEntity {
 
     public Long getCreditNoteId() {
         return creditNoteId;
+    }
+
+    public String getCreditNoteNumber() {
+        return creditNoteNumber;
     }
 
     public String getRedemptionKey() {

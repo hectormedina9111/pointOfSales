@@ -12,10 +12,13 @@ import com.medinasystems.pos.sales.domain.Payment;
 public record PaymentView(String paymentMethodCode, String paymentMethodName, BigDecimal amount,
                           BigDecimal amountReceived, String reference, String cardLast4, String creditNoteNumber) {
 
-    /** @param creditNoteNumbers the numbers of the notes of the sale, by note id */
+    /**
+     * @param creditNoteNumbers the numbers of the notes of the sale, by note id: only for payments made before the
+     *                          payment kept the number itself
+     */
     public static PaymentView from(Payment payment, Map<Long, String> creditNoteNumbers) {
-        String creditNoteNumber = payment.getCreditNoteId() == null
-                ? null : creditNoteNumbers.get(payment.getCreditNoteId());
+        String creditNoteNumber = payment.getCreditNoteNumber() != null || payment.getCreditNoteId() == null
+                ? payment.getCreditNoteNumber() : creditNoteNumbers.get(payment.getCreditNoteId());
         return new PaymentView(payment.getPaymentMethod().getCode(), payment.getPaymentMethod().getName(),
                 payment.getAmount(), payment.getAmountReceived(), payment.getReference(), payment.getCardLast4(),
                 creditNoteNumber);

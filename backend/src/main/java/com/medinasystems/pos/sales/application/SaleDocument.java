@@ -95,14 +95,14 @@ public record SaleDocument(long id, long internalNumber, String receiptNumber, S
     public record PaymentDocument(long id, long paymentMethodId, BigDecimal amount, BigDecimal amountReceived,
                                   String reference, String cardLast4, String paidAt, String createdAt,
                                   String createdBy, String updatedAt, String updatedBy, Integer version,
-                                  Long creditNoteId, String redemptionKey) {
+                                  Long creditNoteId, String redemptionKey, String creditNoteNumber) {
 
         static PaymentDocument of(Payment payment) {
             return new PaymentDocument(payment.getId(), payment.getPaymentMethod().getId(), payment.getAmount(),
                     payment.getAmountReceived(), payment.getReference(), payment.getCardLast4(),
                     text(payment.getPaidAt()), text(payment.getCreatedAt()), payment.getCreatedBy(),
                     text(payment.getUpdatedAt()), payment.getUpdatedBy(), payment.getVersion(),
-                    payment.getCreditNoteId(), payment.getRedemptionKey());
+                    payment.getCreditNoteId(), payment.getRedemptionKey(), payment.getCreditNoteNumber());
         }
     }
 
