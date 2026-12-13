@@ -120,6 +120,7 @@ Reglas de la etapa 2:
 - `vagrant up`: crea la máquina virtual y levanta central y tiendas.
 - `docker compose up -d`: levanta los contenedores (dentro de la VM).
 - `vagrant ssh -c "cd /vagrant && scripts/run-tests.sh"`: ejecuta todas las pruebas del backend en la máquina virtual, en el mismo contenedor que el CI (`unit` para solo las unitarias). Es la forma reproducible.
+- `vagrant ssh -c "cd /pointOfSales-frontend && scripts/run-e2e.sh"`: pruebas de extremo a extremo (Playwright, viven en el frontend) sobre central y tiendas con bases limpias, sin tocar el entorno de desarrollo.
 - `./mvnw verify` (Git Bash) o `mvnw.cmd verify` (PowerShell): compila y ejecuta todas las pruebas en Windows (requiere Docker Desktop para las de integración).
 - La VM usa tres IPs privadas, una por nodo (no `localhost`): central `192.168.56.10`, tienda 1 `192.168.56.11`, tienda 2 `192.168.56.12`.
 - Swagger: central `http://192.168.56.10:8080/swagger-ui.html`, tienda 1 `http://192.168.56.11:8080/swagger-ui.html`, tienda 2 `http://192.168.56.12:8080/swagger-ui.html`.

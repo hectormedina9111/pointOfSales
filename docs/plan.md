@@ -1637,7 +1637,7 @@ Decidido el 12 de diciembre de 2026, al cerrar la construcción (etapa 1). Base:
 | Tipos de prueba | Unitarias (backend y frontend), integración del backend y extremo a extremo |
 | Herramientas | Backend: JUnit 5, AssertJ, Mockito; integración con `@SpringBootTest`, Testcontainers (PostgreSQL real) y Spring Modulith Test. Frontend: Vitest. Extremo a extremo: Playwright (TypeScript) |
 | Cobertura | 80 % en los paquetes `domain`, medida con JaCoCo sumando unitarias e integración; el CI falla por debajo |
-| Dónde viven | Backend en `pointOfSales/src/test`; frontend en `pointOfSales-frontend`; extremo a extremo en `pointOfSales/e2e/`, junto al docker compose |
+| Dónde viven | Backend en `pointOfSales/src/test`; frontend en `pointOfSales-frontend`; extremo a extremo en `pointOfSales-frontend/e2e/` (un navegador real usa la web contra el sistema completo, levantado con el docker compose del backend) |
 | Navegadores | Chromium en cada Pull Request; Chrome, Firefox y Edge cada noche |
 | Ambiente E2E | Docker compose con bases limpias en cada corrida (en el CI y en el equipo); las dos tiendas se aprueban por API antes de las pruebas |
 | Nota de crédito (UT-09) | Se prueban el uso parcial (deja saldo) y el completo (queda usada) |
@@ -1657,6 +1657,7 @@ Las pruebas del backend corren siempre en el mismo contenedor con el JDK 25 (`sc
 - El CI ejecuta el mismo script en cada Pull Request.
 - Las pruebas de integración crean sus bases PostgreSQL temporales con Testcontainers usando el Docker de la máquina; no tocan las bases de la central ni de las tiendas.
 - También se pueden correr en Windows con `./mvnw test` (JDK 25) y Docker Desktop, pero la referencia es el script.
+- **Extremo a extremo (Playwright):** desde el frontend, `scripts/run-e2e.sh` levanta la central y las dos tiendas con sus webs usando el docker compose del backend (proyecto `pos-e2e`, IPs de loopback 127.0.0.10 a .12, bases limpias y la contraseña inicial de pruebas), corre `e2e/` en Chromium dentro de la imagen oficial de Playwright y al final lo borra todo, sin tocar el entorno de desarrollo. En la máquina virtual: `vagrant ssh -c "cd /pointOfSales-frontend && scripts/run-e2e.sh"`. El CI del frontend lo corre en el workflow `E2E` y guarda la traza, el video y la captura de cada fallo. Las pruebas leen los textos de `public/i18n/es.json`, así que no copian ningún texto.
 
 ### Reglas para escribir las pruebas de integración
 
