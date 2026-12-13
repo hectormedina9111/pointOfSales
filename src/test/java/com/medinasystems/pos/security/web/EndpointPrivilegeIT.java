@@ -9,9 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,19 +17,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 import com.medinasystems.pos.TestcontainersConfiguration;
-import com.medinasystems.pos.security.domain.AppUser;
-import com.medinasystems.pos.security.domain.Role;
-import com.medinasystems.pos.security.infrastructure.AppUserRepository;
-import com.medinasystems.pos.security.infrastructure.PrivilegeRepository;
-import com.medinasystems.pos.security.infrastructure.RoleRepository;
+import com.medinasystems.pos.security.application.PrivilegeService;
+import com.medinasystems.pos.security.application.RoleService;
+import com.medinasystems.pos.security.application.RoleView;
+import com.medinasystems.pos.security.domain.PrivilegeType;
+import com.medinasystems.pos.support.MockMvcSessions;
+import com.medinasystems.pos.support.TestData;
+import com.medinasystems.pos.support.TestUsers;
 
 /**
  * Covers IT-04 (endpoint privileges) of the stage 2 test plan in docs/plan.md, section "Etapa 2: pruebas": an endpoint
@@ -44,29 +44,24 @@ import com.medinasystems.pos.security.infrastructure.RoleRepository;
 @ActiveProfiles("central")
 class EndpointPrivilegeIT {
 
-    private static final String PASSWORD = "Privilege-Pass-123";
-
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
-    private AppUserRepository users;
+    private ApplicationContext context;
 
     @Autowired
-    private RoleRepository roles;
+    private RoleService roles;
 
     @Autowired
-    private PrivilegeRepository privileges;
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private PrivilegeService privileges;
 
     @Test
     @DisplayName("Answers 403 MISSING_PRIVILEGE without the privilege and opens the endpoint as soon as the role gets it")
     void grantAppliesAtTheNextRequest() throws Exception {
-        Role role = newRole();
-        String clerk = accessToken(newUser(role));
-        String admin = accessToken(newUser(roles.findByCode("ADMIN").orElseThrow()));
+        RoleView role = newRole();
+        String clerk = accessToken(newUser(role.code()));
+        String admin = accessToken(newUser(TestData.ADMIN_ROLE));
 
         mockMvc.perform(get("/api/v1/users").header(AUTHORIZATION, bearer(clerk)))
                 .andExpect(status().isForbidden())
@@ -83,9 +78,9 @@ class EndpointPrivilegeIT {
     @Test
     @DisplayName("Closes the endpoint again at the next request when the privilege is taken from the role")
     void revokeAppliesAtTheNextRequest() throws Exception {
-        Role role = newRole();
-        String clerk = accessToken(newUser(role));
-        String admin = accessToken(newUser(roles.findByCode("ADMIN").orElseThrow()));
+        RoleView role = newRole();
+        String clerk = accessToken(newUser(role.code()));
+        String admin = accessToken(newUser(TestData.ADMIN_ROLE));
         replacePrivileges(admin, role, List.of(privilegeCode("GET", "/api/v1/users"))).andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/users").header(AUTHORIZATION, bearer(clerk))).andExpect(status().isOk());
 
@@ -99,9 +94,9 @@ class EndpointPrivilegeIT {
     @Test
     @DisplayName("A privilege opens only its own method and path: reading users does not allow creating one")
     void privilegeCoversOnlyItsMethodAndPath() throws Exception {
-        Role role = newRole();
-        String clerk = accessToken(newUser(role));
-        String admin = accessToken(newUser(roles.findByCode("ADMIN").orElseThrow()));
+        RoleView role = newRole();
+        String clerk = accessToken(newUser(role.code()));
+        String admin = accessToken(newUser(TestData.ADMIN_ROLE));
         replacePrivileges(admin, role, List.of(privilegeCode("GET", "/api/v1/users"))).andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/users").header(AUTHORIZATION, bearer(clerk))
@@ -116,7 +111,7 @@ class EndpointPrivilegeIT {
     @Test
     @DisplayName("A user without privileges still reaches the exempt endpoints: own profile, menus and privileges")
     void exemptEndpointsNeedNoPrivilege() throws Exception {
-        String clerk = accessToken(newUser(newRole()));
+        String clerk = accessToken(newUser(newRole().code()));
 
         mockMvc.perform(get("/api/v1/me").header(AUTHORIZATION, bearer(clerk))).andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/me/menus").header(AUTHORIZATION, bearer(clerk)))
@@ -130,9 +125,9 @@ class EndpointPrivilegeIT {
     @Test
     @DisplayName("Lists the granted codes in /me/privileges, and the administrator holds every endpoint privilege")
     void grantedCodesAreListed() throws Exception {
-        Role role = newRole();
-        String clerk = accessToken(newUser(role));
-        String admin = accessToken(newUser(roles.findByCode("ADMIN").orElseThrow()));
+        RoleView role = newRole();
+        String clerk = accessToken(newUser(role.code()));
+        String admin = accessToken(newUser(TestData.ADMIN_ROLE));
         String code = privilegeCode("GET", "/api/v1/users");
         replacePrivileges(admin, role, List.of(code)).andExpect(status().isOk());
 
@@ -144,30 +139,26 @@ class EndpointPrivilegeIT {
                 privilegeCode("PUT", "/api/v1/roles/{id}/privileges"));
     }
 
-    private Role newRole() {
-        String suffix = UUID.randomUUID().toString().replaceAll("[^a-z]", "").toUpperCase();
-        return roles.save(new Role("IT_" + suffix.substring(0, Math.min(8, suffix.length())) + "_"
-                + System.nanoTime() % 100000, "Test role", "IT-04 role"));
+    /** A new role with no privileges, created through the role service. */
+    private RoleView newRole() {
+        return roles.create(TestData.uniqueCode("IT_"), "Test role", "IT-04 role");
     }
 
-    /** A new active user with the given role, who already changed the initial password. */
-    private String newUser(Role role) {
-        String username = "priv-" + UUID.randomUUID().toString().substring(0, 8);
-        String hash = passwordEncoder.encode(PASSWORD);
-        AppUser user = new AppUser(username, hash, "Privilege User", null);
-        user.changePassword(hash, Instant.now());
-        user.addRole(role);
-        users.save(user);
-        return username;
+    /** A new user with the given role, created through the user service. */
+    private String newUser(String roleCode) {
+        return TestUsers.of(context).withRoles(List.of(roleCode), List.of());
     }
 
+    /** The code of the ENDPOINT privilege registered at startup for a method and path. */
     private String privilegeCode(String method, String path) {
-        return privileges.findByHttpMethodAndPathPattern(method, path).orElseThrow().getCode();
+        return privileges.list(PrivilegeType.ENDPOINT).stream()
+                .filter(privilege -> method.equals(privilege.httpMethod()) && path.equals(privilege.pathPattern()))
+                .findFirst().orElseThrow().code();
     }
 
-    private ResultActions replacePrivileges(String adminToken, Role role, List<String> codes) throws Exception {
+    private ResultActions replacePrivileges(String adminToken, RoleView role, List<String> codes) throws Exception {
         String list = String.join(",", codes.stream().map(code -> "\"" + code + "\"").toList());
-        return mockMvc.perform(put("/api/v1/roles/{id}/privileges", role.getId())
+        return mockMvc.perform(put("/api/v1/roles/{id}/privileges", role.id())
                 .header(AUTHORIZATION, bearer(adminToken))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"privilegeCodes\":[" + list + "]}"));
@@ -180,10 +171,7 @@ class EndpointPrivilegeIT {
     }
 
     private String accessToken(String username) throws Exception {
-        ResultActions login = mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(username, PASSWORD)));
-        return JsonPath.read(login.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
-                "$.accessToken");
+        return MockMvcSessions.accessToken(mockMvc, username);
     }
 
     private static String bearer(String token) {

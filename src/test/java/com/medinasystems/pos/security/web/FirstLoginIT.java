@@ -7,25 +7,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.UUID;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.jayway.jsonpath.JsonPath;
 import com.medinasystems.pos.TestcontainersConfiguration;
-import com.medinasystems.pos.security.domain.AppUser;
-import com.medinasystems.pos.security.infrastructure.AppUserRepository;
+import com.medinasystems.pos.support.MockMvcSessions;
+import com.medinasystems.pos.support.TestData;
+import com.medinasystems.pos.support.TestUsers;
 
 /**
  * Covers IT-03 (first login) of the stage 2 test plan in docs/plan.md, section "Etapa 2: pruebas": until the user changes
@@ -36,24 +34,19 @@ import com.medinasystems.pos.security.infrastructure.AppUserRepository;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("central")
-@TestPropertySource(properties = "pos.security.admin-initial-password=" + FirstLoginIT.ADMIN_INITIAL_PASSWORD)
+@TestPropertySource(properties = "pos.security.admin-initial-password=" + TestData.ADMIN_INITIAL_PASSWORD)
 class FirstLoginIT {
 
-    /** Test value only: the real initial password comes from POS_ADMIN_INITIAL_PASSWORD or is generated. */
-    static final String ADMIN_INITIAL_PASSWORD = "Admin-Initial-123";
-
-    private static final String INITIAL_PASSWORD = "Initial-Pass-123";
-    private static final String NEW_PASSWORD = "Brand-New-Pass-456";
+    private static final String ADMIN_INITIAL_PASSWORD = TestData.ADMIN_INITIAL_PASSWORD;
+    private static final String INITIAL_PASSWORD = TestData.INITIAL_PASSWORD;
+    private static final String NEW_PASSWORD = TestData.NEW_PASSWORD;
     private static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
-    private AppUserRepository users;
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private ApplicationContext context;
 
     @Test
     @DisplayName("Creates the initial administrator with the configured password and asks to change it")
@@ -128,7 +121,7 @@ class FirstLoginIT {
         String username = newUserWithInitialPassword();
         String access = read(login(username, INITIAL_PASSWORD), "$.accessToken");
 
-        changePassword(access, "Wrong-Current-999", NEW_PASSWORD)
+        changePassword(access, TestData.WRONG_PASSWORD, NEW_PASSWORD)
                 .andExpect(status().is(422))
                 .andExpect(jsonPath("$.code").value("INVALID_CURRENT_PASSWORD"));
         changePassword(access, INITIAL_PASSWORD, "short")
@@ -143,21 +136,17 @@ class FirstLoginIT {
                 .andExpect(jsonPath("$.mustChangePassword").value(true));
     }
 
-    /** A new user who still has the password an administrator gave, so the change is pending. */
+    /** A new user created by an administrator through the user service, so the change is pending. */
     private String newUserWithInitialPassword() {
-        String username = "first-" + UUID.randomUUID().toString().substring(0, 8);
-        users.save(new AppUser(username, passwordEncoder.encode(INITIAL_PASSWORD), "First Login User", null));
-        return username;
+        return TestUsers.of(context).withPendingPassword();
     }
 
     private ResultActions login(String username, String password) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(username, password)));
+        return MockMvcSessions.login(mockMvc, username, password);
     }
 
     private ResultActions refresh(String refreshToken) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
-                .content(tokenBody(refreshToken)));
+        return MockMvcSessions.refresh(mockMvc, refreshToken);
     }
 
     private ResultActions changePassword(String access, String current, String next) throws Exception {
@@ -175,6 +164,6 @@ class FirstLoginIT {
     }
 
     private static String read(ResultActions result, String path) throws Exception {
-        return JsonPath.read(result.andReturn().getResponse().getContentAsString(), path);
+        return MockMvcSessions.read(result, path);
     }
 }

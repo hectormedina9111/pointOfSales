@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.Instant;
 import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
@@ -17,16 +16,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.jayway.jsonpath.JsonPath;
 import com.medinasystems.pos.TestcontainersConfiguration;
-import com.medinasystems.pos.security.domain.AppUser;
-import com.medinasystems.pos.security.infrastructure.AppUserRepository;
+import com.medinasystems.pos.support.MockMvcSessions;
+import com.medinasystems.pos.support.TestData;
+import com.medinasystems.pos.support.TestUsers;
 
 /**
  * Covers IT-02 (sessions) of the stage 2 test plan in docs/plan.md, section "Etapa 2: pruebas": login, refresh and
@@ -39,16 +38,14 @@ import com.medinasystems.pos.security.infrastructure.AppUserRepository;
 @ActiveProfiles("central")
 class SessionIT {
 
-    private static final String PASSWORD = "Session-Pass-123";
+    private static final String PASSWORD = TestData.PASSWORD;
+    private static final String WRONG = TestData.WRONG_PASSWORD;
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
-    private AppUserRepository users;
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private ApplicationContext context;
 
     @Test
     @DisplayName("Logs in with the right password and uses the access token on a protected endpoint")
@@ -72,7 +69,7 @@ class SessionIT {
     void rejectsBadCredentialsAndTokens() throws Exception {
         String username = newUser();
 
-        login(username, "Wrong-Pass-999")
+        login(username, WRONG)
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
@@ -121,18 +118,18 @@ class SessionIT {
         String username = newUser();
 
         for (int attempt = 1; attempt <= 4; attempt++) {
-            login(username, "Wrong-Pass-999").andExpect(status().isUnauthorized());
+            login(username, WRONG).andExpect(status().isUnauthorized());
         }
         login(username, PASSWORD).andExpect(status().isOk());
 
         for (int attempt = 1; attempt <= 5; attempt++) {
-            login(username, "Wrong-Pass-999").andExpect(status().isUnauthorized());
+            login(username, WRONG).andExpect(status().isUnauthorized());
         }
         login(username, PASSWORD)
                 .andExpect(status().is(423))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
-        login(username, "Wrong-Pass-999").andExpect(status().is(423));
+        login(username, WRONG).andExpect(status().is(423));
     }
 
     @Test
@@ -140,42 +137,30 @@ class SessionIT {
     void answersInTheRequestedLanguage() throws Exception {
         mockMvc.perform(post("/api/v1/auth/login").header("Accept-Language", "en")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(loginBody(newUser(), "Wrong-Pass-999")))
+                        .content(loginBody(newUser(), WRONG)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.title").value("Invalid credentials"));
     }
 
-    /** A new active user who already changed the initial password, with a unique name. */
+    /** A new active user who already changed the initial password, created through the user service. */
     private String newUser() {
-        String username = "session-" + UUID.randomUUID().toString().substring(0, 8);
-        String hash = passwordEncoder.encode(PASSWORD);
-        AppUser user = new AppUser(username, hash, "Session User", null);
-        user.changePassword(hash, Instant.now());
-        users.save(user);
-        return username;
+        return TestUsers.of(context).plain();
     }
 
     private ResultActions login(String username, String password) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content(loginBody(username, password)));
+        return MockMvcSessions.login(mockMvc, username, password);
     }
 
     private ResultActions refresh(String refreshToken) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
-                .content(tokenBody(refreshToken)));
+        return MockMvcSessions.refresh(mockMvc, refreshToken);
     }
 
     private ResultActions logout(String refreshToken) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/logout").contentType(MediaType.APPLICATION_JSON)
-                .content(tokenBody(refreshToken)));
+        return MockMvcSessions.logout(mockMvc, refreshToken);
     }
 
     private static String loginBody(String username, String password) {
         return "{\"username\":\"%s\",\"password\":\"%s\"}".formatted(username, password);
-    }
-
-    private static String tokenBody(String refreshToken) {
-        return "{\"refreshToken\":\"%s\"}".formatted(refreshToken);
     }
 
     private static String bearer(String token) {
@@ -183,6 +168,6 @@ class SessionIT {
     }
 
     private static String read(ResultActions result, String path) throws Exception {
-        return JsonPath.read(result.andReturn().getResponse().getContentAsString(), path);
+        return MockMvcSessions.read(result, path);
     }
 }
