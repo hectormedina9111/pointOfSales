@@ -6,7 +6,7 @@ import { movePaymentDateBack } from '../support/database';
 import { admin, nodes } from '../support/env';
 import { t } from '../support/i18n';
 import { money, selectOptionContaining, signInAsAdmin } from '../support/pages';
-import { addPayment, makeCashOrder, openCashSession } from '../support/sale';
+import { addPayment, closeLeftoverSession, makeCashOrder, openCashSession } from '../support/sale';
 import { stack } from '../support/stack';
 
 /**
@@ -27,6 +27,7 @@ test('E2E-05: a return of another day issues a credit note that pays a sale in t
   let saleId = 0;
 
   await test.step('on store 1, a sale of 115.00 in cash', async () => {
+    await closeLeftoverSession(nodes.store1.api, admin.username);
     await openCashSession(store1, nodes.store1.web, register1.name, '0.00');
     await makeCashOrder(store1, nodes.store1.web, [{ sku: product.sku, quantity: 1 }]);
     await addPayment(store1, { method: 'Efectivo', amount: '115.00', received: '115.00' });
@@ -73,6 +74,7 @@ test('E2E-05: a return of another day issues a credit note that pays a sale in t
   await test.step('on store 2, the credit note pays a sale of 115.00', async () => {
     const store2 = await browser.newPage();
     await signInAsAdmin(store2, nodes.store2.web);
+    await closeLeftoverSession(nodes.store2.api, admin.username);
     await openCashSession(store2, nodes.store2.web, register2.name, '0.00');
     await makeCashOrder(store2, nodes.store2.web, [{ sku: product.sku, quantity: 1 }]);
     await selectOptionContaining(store2, 'checkout-pay-method', 'Nota de crédito');
