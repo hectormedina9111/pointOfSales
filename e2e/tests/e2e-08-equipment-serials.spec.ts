@@ -2,10 +2,10 @@ import { expect, Page, test } from '@playwright/test';
 
 import { unique } from '../support/api';
 import { awaitInStore, centralAdmin, createProduct, createRegister } from '../support/catalog';
-import { nodes } from '../support/env';
+import { admin, nodes } from '../support/env';
 import { t } from '../support/i18n';
 import { selectOptionContaining, signInAsAdmin } from '../support/pages';
-import { addPayment, openCashSession } from '../support/sale';
+import { addPayment, closeLeftoverSession, openCashSession } from '../support/sale';
 import { stack } from '../support/stack';
 
 /** Picks a product in the shared product picker: types its SKU and clicks the result. */
@@ -66,6 +66,7 @@ test('E2E-08: equipment enters with serials, is sold by picking its serial and m
   });
 
   await test.step('a sale picks its serial from the list of available units', async () => {
+    await closeLeftoverSession(nodes.store1.api, admin.username);
     await openCashSession(store1, nodes.store1.web, register.name, '0.00');
     await store1.goto(`${nodes.store1.web}/sales/pos`);
     await store1.getByRole('button', { name: t('sales.order.customer.finalConsumer'), exact: true }).click();
