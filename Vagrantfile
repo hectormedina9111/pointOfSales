@@ -21,6 +21,10 @@ Vagrant.configure("2") do |config|
     vb.name = "medinasystems-pos"
     vb.memory = 8192
     vb.cpus = 4
+    # La máquina virtual le pide los nombres (DNS) a Windows en lugar de usar ella misma los servidores DNS de la red.
+    # En redes de empresa o con VPN, esos servidores no contestan a la máquina virtual y fallan las descargas de
+    # imágenes de Docker ("lookup registry-1.docker.io ... i/o timeout").
+    vb.customize ["modifyvm", :id, "--natdnshostresolver1", "on"]
   end
 
   # Instala Docker desde el repositorio oficial de Docker.
