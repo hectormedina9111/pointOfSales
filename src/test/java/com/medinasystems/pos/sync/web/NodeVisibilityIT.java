@@ -44,8 +44,9 @@ import com.medinasystems.pos.security.infrastructure.RoleRepository;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("store")
+// Node 3, so this store gets its own context and database: StoreReadOnlyIT uses a store with no branch.
 @TestPropertySource(properties = {
-        "pos.node.number=1",
+        "pos.node.number=3",
         "pos.node.central-url=http://central.invalid:8080",
         "pos.sync.initial-delay=1h"
 })
@@ -99,7 +100,7 @@ class NodeVisibilityIT {
                 INSERT INTO store_identity (store_node_id, node_number, branch_id, id_range_start, id_range_end,
                                             central_url, store_token, activated_at, snapshot_completed_at,
                                             created_at, created_by, updated_at, updated_by)
-                SELECT 1, 1, ?, 1000000001, 1999999999, 'http://central.invalid:8080', 'test-store-token',
+                SELECT 1, 3, ?, 3000000001, 3999999999, 'http://central.invalid:8080', 'test-store-token',
                        now(), now(), now(), 'test', now(), 'test'
                 WHERE NOT EXISTS (SELECT 1 FROM store_identity)""", STORE_BRANCH);
         for (String[] endpoint : new String[][] {
