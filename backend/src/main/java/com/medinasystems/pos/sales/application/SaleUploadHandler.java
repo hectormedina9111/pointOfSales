@@ -70,7 +70,7 @@ public class SaleUploadHandler implements UploadHandler {
 
     private static final String PAYMENT_COLUMNS = "id, sale_id, payment_method_id, amount, amount_received, reference,"
             + " card_last4, paid_at, created_at, created_by, updated_at, updated_by, version, credit_note_id,"
-            + " redemption_key";
+            + " redemption_key, credit_note_number";
 
     private static final Logger log = LoggerFactory.getLogger(SaleUploadHandler.class);
 
@@ -156,7 +156,7 @@ public class SaleUploadHandler implements UploadHandler {
         for (Object[] serial : serialRows(array(payload, "lines"))) {
             jdbc.update(serialSql, serial);
         }
-        String paymentSql = "INSERT INTO payment (" + PAYMENT_COLUMNS + ") VALUES (" + placeholders(15) + ")";
+        String paymentSql = "INSERT INTO payment (" + PAYMENT_COLUMNS + ") VALUES (" + placeholders(16) + ")";
         for (Object[] payment : payments) {
             jdbc.update(paymentSql, payment);
         }
@@ -439,7 +439,8 @@ public class SaleUploadHandler implements UploadHandler {
                 text(p, "updatedBy"),
                 intField(p, "version"),
                 optionalLong(p, "creditNoteId"),
-                optionalText(p, "redemptionKey")
+                optionalText(p, "redemptionKey"),
+                optionalText(p, "creditNoteNumber")
             });
         }
         return rows;
