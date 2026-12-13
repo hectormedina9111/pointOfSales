@@ -63,6 +63,7 @@ import com.medinasystems.pos.shared.CentralOnly;
 class StoreReadOnlyIT {
 
     private static final String PASSWORD = "Store-Pass-123";
+    private static final String SYNC_PREFIX = "/api/v1/sync/";
 
     @Autowired
     private MockMvc mockMvc;
@@ -125,7 +126,7 @@ class StoreReadOnlyIT {
         String token = accessToken(newAdmin());
         List<String> notReadOnly = new ArrayList<>();
 
-        for (Endpoint endpoint : centralOnlyEndpoints()) {
+        for (Endpoint endpoint : userEndpoints(centralOnlyEndpoints())) {
             MvcResult result = mockMvc.perform(request(HttpMethod.valueOf(endpoint.method()), endpoint.uri())
                             .header(AUTHORIZATION, bearer(token))
                             .contentType(MediaType.APPLICATION_JSON)
@@ -139,6 +140,28 @@ class StoreReadOnlyIT {
         }
 
         assertThat(notReadOnly).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Refuses the central sync API on a store too: a store never serves another store")
+    void syncApiIsRefused() throws Exception {
+        List<Endpoint> sync = centralOnlyEndpoints().stream()
+                .filter(endpoint -> endpoint.pattern().startsWith(SYNC_PREFIX))
+                .toList();
+        List<String> served = new ArrayList<>();
+
+        for (Endpoint endpoint : sync) {
+            int status = mockMvc.perform(request(HttpMethod.valueOf(endpoint.method()), endpoint.uri())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{}"))
+                    .andReturn().getResponse().getStatus();
+            if (status != 401 && status != 403) {
+                served.add(endpoint.method() + " " + endpoint.uri() + " -> " + status);
+            }
+        }
+
+        assertThat(sync).isNotEmpty();
+        assertThat(served).isEmpty();
     }
 
     @Test
@@ -174,6 +197,15 @@ class StoreReadOnlyIT {
         mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"%s\",\"password\":\"Store-New-Pass-456\"}".formatted(username)))
                 .andExpect(status().isOk());
+    }
+
+    /**
+     * The endpoints people call with their user token. The central sync API under {@value #SYNC_PREFIX} is called by
+     * stores with a store token, so its own filter refuses it first (401 STORE_UNAUTHORIZED); see
+     * {@link #syncApiIsRefused()}.
+     */
+    private static List<Endpoint> userEndpoints(List<Endpoint> endpoints) {
+        return endpoints.stream().filter(endpoint -> !endpoint.pattern().startsWith(SYNC_PREFIX)).toList();
     }
 
     /** Every method and path of the handlers marked {@link CentralOnly}, as mapped on this node. */
