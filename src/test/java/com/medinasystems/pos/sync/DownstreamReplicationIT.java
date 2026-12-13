@@ -100,6 +100,7 @@ class DownstreamReplicationIT {
     @DisplayName("Writes a central change to sync_change_log in the same transaction, and nothing when it rolls back")
     void centralChangeIsLoggedWithItsTransaction() {
         long kept = transactions.execute(status -> insertCategory("Kept " + UUID.randomUUID()));
+        long logRowsBefore = central.queryForObject("SELECT count(*) FROM sync_change_log", Long.class);
         String rolledBackName = "Rolled back " + UUID.randomUUID();
         transactions.executeWithoutResult(status -> {
             insertCategory(rolledBackName);
@@ -111,10 +112,8 @@ class DownstreamReplicationIT {
                 String.class, kept)).containsExactly("UPSERT");
         assertThat(central.queryForObject("SELECT count(*) FROM category WHERE name = ?", Long.class, rolledBackName))
                 .isZero();
-        assertThat(central.queryForObject("""
-                SELECT count(*) FROM sync_change_log l
-                WHERE l.entity = 'category' AND NOT EXISTS (SELECT 1 FROM category c WHERE c.id = l.entity_id)
-                  AND l.operation = 'UPSERT'""", Long.class)).isZero();
+        assertThat(central.queryForObject("SELECT count(*) FROM sync_change_log", Long.class))
+                .isEqualTo(logRowsBefore);
     }
 
     @Test
