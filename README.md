@@ -12,6 +12,8 @@ Todo vive en este repositorio:
 | `docs/` | Plan y documentación |
 | raíz | `docker-compose.yml`, `Vagrantfile`, `.env.example` y `scripts/` del entorno |
 
+**Por qué un solo repositorio (monorepo):** hasta el 13 de diciembre de 2026 el frontend vivía en otro repositorio (`pointOfSales-frontend`, ahora archivado). Para correr las pruebas de extremo a extremo había que tener los dos clonados uno al lado del otro, y se probaba la combinación que hubiera en cada carpeta. Con backend y frontend juntos, cada commit tiene las versiones que van juntas: las pruebas E2E se corren con un solo comando (`scripts/run-e2e.sh`) y siempre prueban el backend y la web de ese mismo commit. Se conservó el historial de los dos. La decisión está en `docs/plan.md` ("Un solo repositorio (monorepo)").
+
 ## Guía de inicio a fin
 
 ### 1. Requisitos
