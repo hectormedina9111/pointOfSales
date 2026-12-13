@@ -19,6 +19,8 @@ import com.medinasystems.pos.shared.BusinessRuleException;
 class SaleDiscountTest {
 
     private static final BigDecimal MAX_DISCOUNT = new BigDecimal("100");
+    /** The largest discount a cashier may give without a manager, for the flag cases. */
+    private static final BigDecimal CASHIER_MAX_DISCOUNT = new BigDecimal("15");
 
     @Test
     @DisplayName("Shares an amount sale discount over equal lines and gives the cent remainder to the last line")
@@ -211,7 +213,8 @@ class SaleDiscountTest {
     })
     @DisplayName("Flags a line whose discount is above the maximum percentage, and not one that is exactly at it")
     void lineDiscountAboveMaximumIsFlagged(String discount, boolean flagged) {
-        SaleTotals totals = calculate(null, line(1L, "1", "100.00", amount(discount)));
+        SaleTotals totals = SaleCalculator.calculate(
+                List.of(line(1L, "1", "100.00", amount(discount))), null, CASHIER_MAX_DISCOUNT);
 
         assertThat(totals.lines().get(0).exceedsMaxDiscount()).isEqualTo(flagged);
         assertThat(totals.exceedsMaxDiscount()).isEqualTo(flagged);
@@ -224,7 +227,8 @@ class SaleDiscountTest {
     })
     @DisplayName("Flags a sale whose discount is above the maximum percentage, and not one that is exactly at it")
     void saleDiscountAboveMaximumIsFlagged(String discount, boolean flagged) {
-        SaleTotals totals = calculate(amount(discount), line(1L, "1", "100.00", null));
+        SaleTotals totals = SaleCalculator.calculate(
+                List.of(line(1L, "1", "100.00", null)), amount(discount), CASHIER_MAX_DISCOUNT);
 
         assertThat(totals.lines().get(0).exceedsMaxDiscount()).isFalse();
         assertThat(totals.exceedsMaxDiscount()).isEqualTo(flagged);
