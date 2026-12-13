@@ -34,3 +34,8 @@ docker run --rm \
   eclipse-temurin:25-jdk \
   bash -c 'status=0; ./mvnw "$@" || status=$?; chown -R '"$(id -u):$(id -g)"' target 2>/dev/null || true; exit $status' \
   run-tests "${maven_args[@]}"
+
+# Con la corrida completa, muestra la cobertura combinada de los paquetes domain (reporte en target/site/jacoco).
+if [[ "${1:-all}" == all && -f target/site/jacoco/jacoco.csv ]]; then
+  scripts/coverage-summary.sh
+fi

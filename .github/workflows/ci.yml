@@ -26,3 +26,12 @@ jobs:
       - name: Preparar la caché de Maven
         if: always()
         run: sudo chown -R "$(id -u):$(id -g)" ~/.m2
+
+      # Reporte de cobertura combinado (HTML para abrir en el navegador, más XML y CSV), descargable desde la corrida.
+      - name: Guardar el reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco
+          if-no-files-found: ignore
