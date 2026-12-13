@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 import { awaitInStore, centralAdmin, createProduct, createRegister } from '../support/catalog';
-import { nodes } from '../support/env';
+import { admin, nodes } from '../support/env';
 import { t } from '../support/i18n';
 import { money, signInAsAdmin } from '../support/pages';
-import { addPayment, makeCashOrder, openCashSession } from '../support/sale';
+import { addPayment, closeLeftoverSession, makeCashOrder, openCashSession } from '../support/sale';
 import { stack } from '../support/stack';
 
 /**
@@ -23,6 +23,7 @@ test('E2E-03: a cash sale from opening to closing the cash session', async ({ pa
   await signInAsAdmin(page, nodes.store1.web);
 
   await test.step('opens the cash session with 500.00', async () => {
+    await closeLeftoverSession(nodes.store1.api, admin.username);
     await openCashSession(page, nodes.store1.web, register.name, '500.00');
   });
 
