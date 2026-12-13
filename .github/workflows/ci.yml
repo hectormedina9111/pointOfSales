@@ -39,6 +39,10 @@ jobs:
       - name: Check translations
         run: node scripts/check-i18n.mjs
 
+      # Mismo contenedor y mismo script que en la máquina virtual de Vagrant, para que el resultado se reproduzca.
+      - name: Unit tests
+        run: scripts/run-tests.sh
+
       - name: Build Angular
         run: npx ng build
 
