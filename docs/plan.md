@@ -1657,6 +1657,7 @@ Las pruebas del backend corren siempre en el mismo contenedor con el JDK 25 (`sc
 - El CI ejecuta el mismo script en cada Pull Request.
 - Las pruebas de integración crean sus bases PostgreSQL temporales con Testcontainers usando el Docker de la máquina; no tocan las bases de la central ni de las tiendas.
 - También se pueden correr en Windows con `./mvnw test` (JDK 25) y Docker Desktop, pero la referencia es el script.
+- **Extremo a extremo (Playwright):** `scripts/run-e2e.sh` levanta la central y las dos tiendas con sus webs (proyecto de compose `pos-e2e`, IPs de loopback 127.0.0.10 a .12, bases limpias y la contraseña inicial de pruebas), corre `e2e/` en Chromium dentro de la imagen oficial de Playwright y al final lo borra todo. No toca el entorno de desarrollo. En la máquina virtual: `vagrant ssh -c "cd /vagrant && scripts/run-e2e.sh"`. El CI lo corre en el workflow `E2E` y guarda el reporte con la traza, el video y la captura de cada fallo. Las pruebas leen los textos del diccionario del frontend (`es.json`), así que no copian ningún texto.
 
 ### Reglas para escribir las pruebas de integración
 
