@@ -19,7 +19,7 @@ summary=$(awk -F, '
   NR == 1 { next }
   {
     split($2, parts, ".")
-    module = parts[4]
+    module = (parts[4] == "" ? "(raiz)" : parts[4])
     layer = parts[5]
     all_missed[module] += $8; all_covered[module] += $9
     if (layer == "domain") {
