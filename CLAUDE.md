@@ -49,7 +49,7 @@ Reglas permanentes para trabajar en este repositorio. El plan completo está en 
 - **Dos etapas:** la construcción terminó el 11 de diciembre de 2026. Desde el 12 de diciembre de 2026 estamos en la **etapa 2 (pruebas)**, con el plan de "Etapa 2: pruebas" en `docs/plan.md` del backend.
 - Pruebas unitarias con **Vitest** (builder `@angular/build:unit-test`, entorno jsdom). Los archivos van junto al código que prueban, con el sufijo `.spec.ts`.
 - `npm test` las ejecuta en Windows. La forma reproducible es `scripts/run-tests.sh` (contenedor `node:22`), la misma que usa el CI: `vagrant ssh -c "cd /pointOfSales-frontend && scripts/run-tests.sh"`.
-- Las pantallas se prueban de punta a punta con Playwright desde el repositorio del backend (`pointOfSales/e2e/`).
+- **Pruebas de punta a punta (Playwright)** en `e2e/` de este repositorio: un navegador real usa esta web contra la central y las dos tiendas. `scripts/run-e2e.sh` las levanta con el docker compose del backend (clonado al lado) sobre bases limpias, sin tocar el entorno de desarrollo, y al final borra todo. En la máquina virtual: `vagrant ssh -c "cd /pointOfSales-frontend && scripts/run-e2e.sh"`. El CI las corre en el workflow `E2E`. Los textos se leen de `public/i18n/es.json`, nunca se copian en las pruebas; lo común vive en `e2e/support/`.
 - Antes de dar una tarea por terminada: `npm test` y `npm run build` deben pasar sin errores.
 
 ## Forma de trabajo
@@ -89,6 +89,7 @@ Reglas permanentes para trabajar en este repositorio. El plan completo está en 
 - `npm install`: instala dependencias (la primera vez genera `package-lock.json`).
 - `npm start`: servidor de desarrollo en `http://localhost:4200`; usa `public/config.json` para saber a qué backend llamar. Para otro nodo, edita ese archivo.
 - `npm test`: ejecuta las pruebas unitarias (Vitest).
+- `scripts/run-e2e.sh`: pruebas de punta a punta (Playwright) contra central y tiendas con bases limpias.
 - `npm run build`: compila la aplicación en `dist/pos-frontend/browser`.
 - `npm run api:update`: descarga el OpenAPI de la central y regenera `src/app/api` (requiere el backend levantado).
 - `docker build -t pos-frontend:ci .`: construye la imagen que sirve nginx.
