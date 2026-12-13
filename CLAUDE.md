@@ -16,7 +16,7 @@ Reglas permanentes para trabajar en este repositorio. El plan completo está en 
 - Zoneless: `provideZonelessChangeDetection()`. No se instala `zone.js`.
 - Bootstrap 5.3 con ng-bootstrap 21 (MIT). **No usar PrimeNG** (su licencia es de pago para empresas que no son pequeñas).
 - Sin librerías de traducción de terceros: el servicio propio está en `src/app/core/i18n`.
-- Sin pruebas en esta etapa (ver "Pruebas").
+- Pruebas unitarias con Vitest (ver "Testing").
 - Dependencias mínimas: no agregar una librería sin acordarlo.
 
 ## Arquitectura
@@ -46,13 +46,15 @@ Reglas permanentes para trabajar en este repositorio. El plan completo está en 
 
 ## Testing
 
-- **Dos etapas:** primero solo se construye la aplicación, **sin escribir pruebas nuevas**. Las pruebas se escriben en una segunda etapa, al terminar el frontend. Mientras tanto no hay pruebas en el repositorio y el CI solo compila.
-- Para entonces: pruebas de servicios y pipes con Vitest o Karma (se decidirá entonces), y pruebas de las pantallas contra el backend real cuando aplique.
-- Antes de dar una tarea por terminada: `npm run build` debe compilar sin errores.
+- **Dos etapas:** la construcción terminó el 11 de diciembre de 2026. Desde el 12 de diciembre de 2026 estamos en la **etapa 2 (pruebas)**, con el plan de "Etapa 2: pruebas" en `docs/plan.md` del backend.
+- Pruebas unitarias con **Vitest** (builder `@angular/build:unit-test`, entorno jsdom). Los archivos van junto al código que prueban, con el sufijo `.spec.ts`.
+- `npm test` las ejecuta en Windows. La forma reproducible es `scripts/run-tests.sh` (contenedor `node:22`), la misma que usa el CI: `vagrant ssh -c "cd /pointOfSales-frontend && scripts/run-tests.sh"`.
+- Las pantallas se prueban de punta a punta con Playwright desde el repositorio del backend (`pointOfSales/e2e/`).
+- Antes de dar una tarea por terminada: `npm test` y `npm run build` deben pasar sin errores.
 
 ## Forma de trabajo
 
-- Alcance actual: **MVP 3A: caja y venta** (ver `docs/plan.md` del backend).
+- Alcance actual: **etapa 2, pruebas** (ver "Etapa 2: pruebas" en `docs/plan.md` del backend). No se agregan funcionalidades nuevas sin que se pidan; si una prueba encuentra un error, se corrige en su propio Pull Request.
 - Cambios pequeños y enfocados; un commit por paso lógico.
 - Si una decisión no está en el plan o lo contradice, preguntar antes de implementarla y, una vez decidida, actualizar `docs/plan.md` del backend.
 
@@ -86,6 +88,7 @@ Reglas permanentes para trabajar en este repositorio. El plan completo está en 
 
 - `npm install`: instala dependencias (la primera vez genera `package-lock.json`).
 - `npm start`: servidor de desarrollo en `http://localhost:4200`; usa `public/config.json` para saber a qué backend llamar. Para otro nodo, edita ese archivo.
+- `npm test`: ejecuta las pruebas unitarias (Vitest).
 - `npm run build`: compila la aplicación en `dist/pos-frontend/browser`.
 - `npm run api:update`: descarga el OpenAPI de la central y regenera `src/app/api` (requiere el backend levantado).
 - `docker build -t pos-frontend:ci .`: construye la imagen que sirve nginx.
