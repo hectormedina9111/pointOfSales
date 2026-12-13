@@ -1,0 +1,41 @@
+import { expect, Page } from '@playwright/test';
+
+import { t } from './i18n';
+
+/** The login screen of a node's web. */
+export class LoginPage {
+  constructor(private readonly page: Page) {}
+
+  async open(webUrl: string): Promise<void> {
+    await this.page.goto(`${webUrl}/login`);
+    await expect(this.page.getByRole('heading', { name: t('session.login.title') })).toBeVisible();
+  }
+
+  async signIn(username: string, password: string): Promise<void> {
+    await this.page.locator('#login-username').fill(username);
+    await this.page.locator('#login-password').fill(password);
+    await this.page.getByRole('button', { name: t('session.login.submit') }).click();
+  }
+
+  async expectError(key: string): Promise<void> {
+    await expect(this.page.getByRole('alert')).toContainText(t(key));
+  }
+}
+
+/** The change password screen, shown alone while the initial password is still pending. */
+export class ChangePasswordPage {
+  constructor(private readonly page: Page) {}
+
+  async expectForced(): Promise<void> {
+    await expect(this.page).toHaveURL(/\/change-password$/);
+    await expect(this.page.getByRole('heading', { name: t('changePassword.title') })).toBeVisible();
+    await expect(this.page.getByText(t('changePassword.mustChangeIntro'))).toBeVisible();
+  }
+
+  async change(current: string, next: string, confirm = next): Promise<void> {
+    await this.page.locator('#current-password').fill(current);
+    await this.page.locator('#new-password').fill(next);
+    await this.page.locator('#confirm-password').fill(confirm);
+    await this.page.getByRole('button', { name: t('changePassword.submit') }).click();
+  }
+}

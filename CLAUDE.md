@@ -1,6 +1,15 @@
-# CLAUDE.md — Sistema Punto de Venta (backend)
+# CLAUDE.md — Sistema Punto de Venta
 
 Reglas permanentes para trabajar en este repositorio. El plan completo (requerimientos, arquitectura, modelo de datos, API y MVP) está en `docs/plan.md`; consúltalo antes de diseñar o cambiar cualquier cosa. Si algo aquí contradice el plan, manda este archivo y avisa de la diferencia.
+
+## Estructura del repositorio (monorepo)
+
+- `backend/`: API Spring Boot (Maven, `backend/src`, su `Dockerfile`). Las secciones Stack a Seguridad de este archivo son sus reglas.
+- `frontend/`: web Angular. Sus reglas están en `frontend/CLAUDE.md`, además de las generales de este archivo.
+- `e2e/`: pruebas de extremo a extremo (Playwright) del sistema completo; `scripts/run-e2e.sh` las corre.
+- En la raíz: `docker-compose.yml` (central, tiendas y webs), `Vagrantfile`, `.env.example`, `docs/` y `scripts/` del entorno (`reset.sh`, `simulate-outage.sh`, `run-e2e.sh`).
+- CI: un workflow por parte (`Backend`, `Frontend`), cada uno filtrado por su carpeta, y `E2E`, que corre con cualquier cambio del sistema y prueba el backend y la web del mismo commit.
+- Un cambio que toca backend y frontend va en un solo PR.
 
 ## Idioma
 
@@ -8,16 +17,16 @@ Reglas permanentes para trabajar en este repositorio. El plan completo (requerim
 - **Solo la documentación va en español:** `docs/`, README y comentarios de documentación dirigidos a personas del equipo.
 - Los textos que ve el usuario final (mensajes de error incluidos) van en archivos de traducción, nunca escritos en el código, **en inglés y en español**: `messages.properties` (inglés) y `messages_es.properties` (español). El idioma se elige con el encabezado `Accept-Language`; si no viene, se usa español.
 
-## Stack (no cambiar sin acordarlo)
+## Stack del backend (no cambiar sin acordarlo)
 
 - Java 25, Spring Boot 4.1.3, Spring Modulith 2.1.1, jMolecules.
 - Spring Web MVC (no WebFlux), Spring Data JPA, Spring Security con JWT (OAuth2 Resource Server).
 - PostgreSQL 17 o superior, migraciones con Flyway. Nunca `ddl-auto` distinto de `validate`.
 - MapStruct para DTOs, springdoc-openapi para Swagger.
 - Pruebas: JUnit 5, Testcontainers (PostgreSQL real, nunca H2), Spring Modulith Test, ArchUnit.
-- Maven con wrapper (`./mvnw`). Docker y Docker Compose. Entorno local con Vagrant.
+- Maven con wrapper (`backend/mvnw`). Docker y Docker Compose. Entorno local con Vagrant.
 
-## Arquitectura
+## Arquitectura del backend
 
 - Maven: `groupId` `com.medinasystems`, `artifactId` `pos`.
 - **Monolito modular** con un paquete raíz por módulo: `com.medinasystems.pos.<module>` (`shared`, `security`, `organization`, `catalog`, `pricing`, `sync`, `audit`, y luego `sales`, `inventory`, etc.).
@@ -78,7 +87,8 @@ Reglas de la etapa 2:
 - Toda regla de negocio tiene prueba unitaria; los endpoints tienen pruebas de integración con Testcontainers.
 - Cada endpoint se prueba con un usuario que tiene el privilegio y con uno que no.
 - Cobertura mínima del 80 % en paquetes `domain`.
-- Antes de dar una tarea por terminada: `./mvnw verify` debe pasar completo.
+- Antes de dar una tarea por terminada: en `backend/`, `./mvnw verify` debe pasar completo; en `frontend/`, `npm test` y `npm run build`.
+- Pruebas de extremo a extremo en `e2e/` (Playwright): un navegador real usa la web contra la central y las tiendas, levantadas por `scripts/run-e2e.sh` sobre bases limpias. Los textos se leen de `frontend/public/i18n/es.json`, nunca se copian en las pruebas; lo común vive en `e2e/support/`.
 
 ## Forma de trabajo
 
@@ -113,15 +123,17 @@ Reglas de la etapa 2:
 - En el equipo: Git (con Git Bash), VirtualBox, Vagrant, JDK 25, Docker Desktop y Claude Code.
 - Claude Code compila y ejecuta las pruebas en el equipo (Testcontainers usa Docker Desktop).
 - La máquina virtual de Vagrant (Ubuntu) se usa para levantar el entorno completo: central y dos tiendas.
-- Los scripts del proyecto deben funcionar en Windows: usar `mvnw.cmd` o `./mvnw` desde Git Bash, rutas con `/` en la configuración, y finales de línea LF en los archivos que se ejecutan dentro de Linux (scripts `.sh`, Dockerfile), definidos en `.gitattributes`.
+- En el equipo también: Node 22 para el frontend.
+- Los scripts del proyecto deben funcionar en Windows: usar `mvnw.cmd` o `./mvnw` desde Git Bash (en `backend/`), rutas con `/` en la configuración, y finales de línea LF en los archivos que se ejecutan dentro de Linux (scripts `.sh`, Dockerfile, `frontend/nginx/`), definidos en `.gitattributes`.
 
 ## Comandos útiles
 
-- `vagrant up`: crea la máquina virtual y levanta central y tiendas.
-- `docker compose up -d`: levanta los contenedores (dentro de la VM).
-- `vagrant ssh -c "cd /vagrant && scripts/run-tests.sh"`: ejecuta todas las pruebas del backend en la máquina virtual, en el mismo contenedor que el CI (`unit` para solo las unitarias). Es la forma reproducible.
-- `vagrant ssh -c "cd /pointOfSales-frontend && scripts/run-e2e.sh"`: pruebas de extremo a extremo (Playwright, viven en el frontend) sobre central y tiendas con bases limpias, sin tocar el entorno de desarrollo.
-- `./mvnw verify` (Git Bash) o `mvnw.cmd verify` (PowerShell): compila y ejecuta todas las pruebas en Windows (requiere Docker Desktop para las de integración).
+- `vagrant up`: crea la máquina virtual y levanta central y tiendas con sus webs.
+- `docker compose --profile web up -d`: levanta los contenedores (dentro de la VM, en `/vagrant`).
+- `vagrant ssh -c "cd /vagrant/backend && scripts/run-tests.sh"`: ejecuta todas las pruebas del backend en la máquina virtual, en el mismo contenedor que el CI (`unit` para solo las unitarias). Es la forma reproducible.
+- `vagrant ssh -c "cd /vagrant/frontend && scripts/run-tests.sh"`: pruebas unitarias del frontend, igual que el CI.
+- `vagrant ssh -c "cd /vagrant && scripts/run-e2e.sh"`: pruebas de extremo a extremo (Playwright, en `e2e/`) sobre central y tiendas con bases limpias, sin tocar el entorno de desarrollo.
+- `./mvnw verify` (Git Bash) o `mvnw.cmd verify` (PowerShell), en `backend/`: compila y ejecuta todas las pruebas del backend en Windows (requiere Docker Desktop para las de integración).
 - La VM usa tres IPs privadas, una por nodo (no `localhost`): central `192.168.56.10`, tienda 1 `192.168.56.11`, tienda 2 `192.168.56.12`.
 - Swagger: central `http://192.168.56.10:8080/swagger-ui.html`, tienda 1 `http://192.168.56.11:8080/swagger-ui.html`, tienda 2 `http://192.168.56.12:8080/swagger-ui.html`.
 - Webs: central `http://192.168.56.10`, tienda 1 `http://192.168.56.11`, tienda 2 `http://192.168.56.12`.

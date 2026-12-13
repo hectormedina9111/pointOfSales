@@ -1,13 +1,23 @@
-name: CI
+name: Backend
 
+# Pruebas del backend (backend/): unitarias e integración, con la cobertura combinada. Solo corre cuando cambia el
+# backend o este archivo.
 on:
   pull_request:
+    paths: ['backend/**', '.github/workflows/backend.yml']
   push:
     branches: [main]
+    paths: ['backend/**', '.github/workflows/backend.yml']
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
 
@@ -15,7 +25,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.m2
-          key: maven-${{ hashFiles('pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          key: maven-${{ hashFiles('backend/pom.xml', 'backend/.mvn/wrapper/maven-wrapper.properties') }}
           restore-keys: maven-
 
       # Mismo contenedor y mismo script que en la máquina virtual de Vagrant, para que el resultado se reproduzca.
@@ -33,5 +43,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: jacoco-report
-          path: target/site/jacoco
+          path: backend/target/site/jacoco
           if-no-files-found: ignore

@@ -1308,10 +1308,10 @@ El MVP del backend (base y catálogos, pasos 1 a 7) quedó terminado y unido a `
 | Framework | Angular 22 con TypeScript en modo estricto | Versión estable actual; soporte activo hasta junio de 2027 y parches de seguridad hasta junio de 2028 |
 | Componentes y estilos | Bootstrap 5.3 con ng-bootstrap 21 (licencia MIT) | Gratis para uso comercial, compatible con Angular 22 y fácil de personalizar para pantallas de caja |
 | Descartado | PrimeNG | Desde la versión 22 su licencia es de pago para empresas que no son pequeñas |
-| Repositorio | Aparte: `pointOfSales-frontend` | Se comunica con el backend solo por la API; mismo flujo de ramas, PR y CI |
+| Repositorio | Carpeta `frontend/` del mismo repositorio (monorepo, desde el 13 de diciembre de 2026; antes era el repositorio aparte `pointOfSales-frontend`) | Se comunica con el backend solo por la API; mismo flujo de ramas, PR y CI; un cambio que toca los dos lados va en un solo PR |
 | Cliente de la API | Generado desde el OpenAPI del backend | Si cambia un endpoint, se regenera y el compilador avisa |
 | Idiomas | Español e inglés, español por defecto | La misma regla del backend; el idioma elegido viaja en `Accept-Language` |
-| Despliegue local | Una VM con tres IPs privadas, una por nodo (central `192.168.56.10`, tienda 1 `.11`, tienda 2 `.12`); cada nodo tiene su web en el puerto 80 y su API en el 8080 de su IP; el `docker-compose.yml` del backend construye la web desde la carpeta vecina `../pointOfSales-frontend` | Cada nodo se comporta como una máquina distinta, como en producción, sin ocupar puertos de localhost |
+| Despliegue local | Una VM con tres IPs privadas, una por nodo (central `192.168.56.10`, tienda 1 `.11`, tienda 2 `.12`); cada nodo tiene su web en el puerto 80 y su API en el 8080 de su IP; el `docker-compose.yml` de la raíz construye la web desde `frontend/` | Cada nodo se comporta como una máquina distinta, como en producción, sin ocupar puertos de localhost |
 | Despliegue en servidores | Imagen publicada por el CI del frontend en GitHub Container Registry | Para Oracle Cloud y producción, sin necesitar el código |
 | Llamadas a la API | La web llama directamente a la API de su propio nodo; la dirección se configura al arrancar el contenedor (`API_BASE_URL` → `config.json`); el backend permite ese origen con CORS (`POS_CORS_ALLOWED_ORIGINS`) | Cada tienda usa su web y su API locales y sigue funcionando sin internet; no hay proxy ni selector de servidor |
 | Menús | Los menús de cada pantalla se crean al arrancar la central (no con Flyway) y llegan a las tiendas por réplica; el frontend traduce el nombre por su código | Una migración en la tienda crearía filas con ids de su rango que chocarían con las replicadas |
@@ -1637,7 +1637,7 @@ Decidido el 12 de diciembre de 2026, al cerrar la construcción (etapa 1). Base:
 | Tipos de prueba | Unitarias (backend y frontend), integración del backend y extremo a extremo |
 | Herramientas | Backend: JUnit 5, AssertJ, Mockito; integración con `@SpringBootTest`, Testcontainers (PostgreSQL real) y Spring Modulith Test. Frontend: Vitest. Extremo a extremo: Playwright (TypeScript) |
 | Cobertura | 80 % en los paquetes `domain`, medida con JaCoCo sumando unitarias e integración; el CI falla por debajo |
-| Dónde viven | Backend en `pointOfSales/src/test`; frontend en `pointOfSales-frontend`; extremo a extremo en `pointOfSales-frontend/e2e/` (un navegador real usa la web contra el sistema completo, levantado con el docker compose del backend) |
+| Dónde viven | Backend en `backend/src/test`; frontend junto a su código en `frontend/src` (`*.spec.ts`); extremo a extremo en `e2e/` de la raíz (un navegador real usa la web contra el sistema completo, levantado con el `docker-compose.yml` de la raíz) |
 | Navegadores | Chromium en cada Pull Request; Chrome, Firefox y Edge cada noche |
 | Ambiente E2E | Docker compose con bases limpias en cada corrida (en el CI y en el equipo); las dos tiendas se aprueban por API antes de las pruebas |
 | Nota de crédito (UT-09) | Se prueban el uso parcial (deja saldo) y el completo (queda usada) |
@@ -1653,11 +1653,11 @@ Decidido el 12 de diciembre de 2026, al cerrar la construcción (etapa 1). Base:
 
 Las pruebas del backend corren siempre en el mismo contenedor con el JDK 25 (`scripts/run-tests.sh`), así que dan el mismo resultado en la máquina virtual de Vagrant, en el CI y en cualquier equipo con Docker, sin instalar Java:
 
-- Desde Windows: `vagrant ssh -c "cd /vagrant && scripts/run-tests.sh unit"` (solo unitarias) o `vagrant ssh -c "cd /vagrant && scripts/run-tests.sh"` (unitarias e integración).
+- Desde Windows: `vagrant ssh -c "cd /vagrant/backend && scripts/run-tests.sh unit"` (solo unitarias) o `vagrant ssh -c "cd /vagrant/backend && scripts/run-tests.sh"` (unitarias e integración).
 - El CI ejecuta el mismo script en cada Pull Request.
 - Las pruebas de integración crean sus bases PostgreSQL temporales con Testcontainers usando el Docker de la máquina; no tocan las bases de la central ni de las tiendas.
 - También se pueden correr en Windows con `./mvnw test` (JDK 25) y Docker Desktop, pero la referencia es el script.
-- **Extremo a extremo (Playwright):** desde el frontend, `scripts/run-e2e.sh` levanta la central y las dos tiendas con sus webs usando el docker compose del backend (proyecto `pos-e2e`, IPs de loopback 127.0.0.10 a .12, bases limpias y la contraseña inicial de pruebas), corre `e2e/` en Chromium dentro de la imagen oficial de Playwright y al final lo borra todo, sin tocar el entorno de desarrollo. En la máquina virtual: `vagrant ssh -c "cd /pointOfSales-frontend && scripts/run-e2e.sh"`. El CI del frontend lo corre en el workflow `E2E` y guarda la traza, el video y la captura de cada fallo. Las pruebas leen los textos de `public/i18n/es.json`, así que no copian ningún texto.
+- **Extremo a extremo (Playwright):** desde la raíz, `scripts/run-e2e.sh` levanta la central y las dos tiendas con sus webs usando el `docker-compose.yml` de la raíz (proyecto `pos-e2e`, IPs de loopback 127.0.0.10 a .12, bases limpias y la contraseña inicial de pruebas), corre `e2e/` en Chromium dentro de la imagen oficial de Playwright y al final lo borra todo, sin tocar el entorno de desarrollo. En la máquina virtual: `vagrant ssh -c "cd /vagrant && scripts/run-e2e.sh"`. El CI lo corre en el workflow `E2E` y guarda la traza, el video y la captura de cada fallo. Las pruebas leen los textos de `frontend/public/i18n/es.json`, así que no copian ningún texto.
 
 ### Reglas para escribir las pruebas de integración
 
@@ -1686,6 +1686,19 @@ Las pruebas del backend corren siempre en el mismo contenedor con el JDK 25 (`sc
    - Integración: IT-07 a IT-10, IT-14 e IT-15.
    - Extremo a extremo: E2E-04, 08, 09 y 10.
    - Nuevas: transferencias, uso de la nota de crédito en la central, reinstalación de una tienda y transferencia entre tiendas de extremo a extremo.
+
+### Un solo repositorio (monorepo)
+
+Decidido el 13 de diciembre de 2026. Backend y frontend pasan a un solo repositorio, `pointOfSales` (el del backend, porque su nombre es el del sistema). El repositorio `pointOfSales-frontend` se archiva.
+
+| Tema | Decisión |
+|------|----------|
+| Motivo | Las pruebas de extremo a extremo necesitaban los dos repositorios clonados uno al lado del otro y probaban la combinación que hubiera en cada carpeta. En un solo repositorio, cada commit tiene el backend y la web que van juntos, y un cambio que toca los dos lados es un solo PR |
+| Estructura | `backend/` (Spring Boot), `frontend/` (Angular), `e2e/` (Playwright, del sistema completo), `docs/`; en la raíz `docker-compose.yml`, `Vagrantfile`, `.env.example` y los scripts del entorno |
+| Historial | Se conserva el de los dos: el backend se movió a `backend/` y el frontend se importó con todos sus commits en `frontend/` |
+| CI | Un workflow por parte (`Backend`, `Frontend`), filtrado por su carpeta para que un cambio solo de la web no compile el backend, y `E2E`, que corre con cualquier cambio del sistema y prueba el backend y la web del mismo commit |
+| Reglas | `CLAUDE.md` de la raíz (generales y backend) y `frontend/CLAUDE.md` (propias de la web) |
+| Versiones y despliegue | Una sola versión para el sistema. La publicación de imágenes y el despliegue (CD) quedan por definir |
 
 ## Decisiones y preguntas abiertas
 

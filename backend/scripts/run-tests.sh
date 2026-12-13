@@ -2,13 +2,13 @@
 # Ejecuta las pruebas del backend dentro de un contenedor con el JDK 25, para que el resultado sea el mismo
 # en la máquina virtual de Vagrant, en cualquier Linux con Docker y en el CI. No hace falta instalar Java.
 #
-# Uso (dentro de la máquina virtual o en cualquier equipo con Docker):
+# Uso, desde la carpeta backend/ (dentro de la máquina virtual o en cualquier equipo con Docker):
 #   scripts/run-tests.sh            todas las pruebas: unitarias e integración (./mvnw verify)
 #   scripts/run-tests.sh unit       solo las unitarias (./mvnw test)
 #   scripts/run-tests.sh <args>     otros argumentos para Maven, por ejemplo: -Dtest=TaxBreakdownTest test
 #
 # Desde Windows, sin entrar a la máquina virtual:
-#   vagrant ssh -c "cd /vagrant && scripts/run-tests.sh unit"
+#   vagrant ssh -c "cd /vagrant/backend && scripts/run-tests.sh unit"
 #
 # Las pruebas de integración usan Testcontainers: el contenedor recibe el socket de Docker de la máquina
 # para crear sus bases PostgreSQL temporales al lado. Las dependencias de Maven se guardan en el volumen

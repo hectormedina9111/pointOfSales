@@ -1,0 +1,60 @@
+name: E2E
+
+# Pruebas de extremo a extremo (Playwright, Chromium): un navegador real usa la web contra la central y las tiendas
+# sobre bases limpias, con el mismo script que en la máquina virtual de Vagrant. Corre cuando cambia cualquier parte
+# del sistema: el backend y la web se prueban siempre en la versión de este mismo commit.
+on:
+  pull_request:
+    paths: ['backend/**', 'frontend/**', 'e2e/**', 'scripts/run-e2e.sh', 'docker-compose.yml', '.github/workflows/e2e.yml']
+  push:
+    branches: [main]
+    paths: ['backend/**', 'frontend/**', 'e2e/**', 'scripts/run-e2e.sh', 'docker-compose.yml', '.github/workflows/e2e.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Las imágenes se construyen con caché entre corridas: compilar desde cero cada vez es lento y el repositorio
+      # de Maven puede responder 429.
+      - name: Imagen del backend
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          tags: medinasystems/pos:dev
+          load: true
+          cache-from: type=gha,scope=pos-backend
+          cache-to: type=gha,scope=pos-backend,mode=max
+
+      - name: Imagen de la web
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          tags: medinasystems/pos-web:dev
+          load: true
+          cache-from: type=gha,scope=pos-web
+          cache-to: type=gha,scope=pos-web,mode=max
+
+      - name: Pruebas E2E
+        env:
+          POS_E2E_SKIP_BUILD: "1"
+          CI: "true"
+        run: scripts/run-e2e.sh
+
+      # Reporte HTML con la traza, el video y la captura de cada fallo.
+      - name: Guardar el reporte de Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          if-no-files-found: ignore
