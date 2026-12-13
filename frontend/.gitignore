@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.angular/
+coverage/
+.env
+*.log
+.claude/usage/
+.claude/settings.local.json
+
+# Pruebas E2E (Playwright)
+e2e/playwright-report/
+e2e/test-results/

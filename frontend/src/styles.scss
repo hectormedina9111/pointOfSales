@@ -1,0 +1,90 @@
+@use "styles/variables" as vars;
+@use "bootstrap/scss/bootstrap" with (
+  $primary: vars.$brand-primary
+);
+
+// Margen lateral común para que las pantallas funcionen en teléfono (16 px).
+.pos-page {
+  padding-left: vars.$pos-side-gutter;
+  padding-right: vars.$pos-side-gutter;
+}
+
+// Resalta dos segundos una tienda cuyos cambios pendientes acaban de llegar a cero (CaughtUpTracker).
+.pos-caught-up {
+  animation: pos-caught-up 2s ease-out;
+}
+
+@keyframes pos-caught-up {
+  from {
+    box-shadow: 0 0 0 0.35rem rgba(var(--bs-success-rgb), 0.7);
+  }
+  to {
+    box-shadow: 0 0 0 0 rgba(var(--bs-success-rgb), 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-caught-up {
+    animation: none;
+  }
+}
+
+// Impresión del cierre de caja: solo se imprime el área marcada con cash-print-area.
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .cash-print-area,
+  .cash-print-area * {
+    visibility: visible;
+  }
+
+  .cash-print-area {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    border: 0;
+  }
+}
+
+// Ticket de venta de 80 mm. Solo se imprime el área marcada con sale-ticket-print. La página usa un
+// nombre propio (sale-ticket) para no cambiar el tamaño de la impresión del cierre de caja.
+.sale-ticket-print {
+  width: 100%;
+  max-width: 80mm;
+  margin: 0 auto;
+  padding: 2mm;
+  font-family: var(--bs-font-monospace);
+  font-size: 12px;
+  color: #000;
+  background: #fff;
+  page: sale-ticket;
+}
+
+@page sale-ticket {
+  size: 80mm auto;
+  margin: 0;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .sale-ticket-print,
+  .sale-ticket-print * {
+    visibility: visible;
+  }
+
+  .sale-ticket-print {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: none;
+    width: 80mm;
+    margin: 0;
+    padding: 0;
+  }
+}
