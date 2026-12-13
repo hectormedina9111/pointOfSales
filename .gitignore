@@ -9,3 +9,13 @@
 target/
 .vagrant/
 *.log
+
+# Frontend (frontend/ tiene además su propio .gitignore)
+node_modules/
+dist/
+.angular/
+coverage/
+
+# Pruebas E2E (Playwright)
+e2e/playwright-report/
+e2e/test-results/

@@ -5,17 +5,8 @@
 Vagrant.configure("2") do |config|
   config.vm.box = "bento/ubuntu-24.04"
 
-  # El proyecto del equipo queda disponible dentro de la VM en /vagrant.
+  # El repositorio completo (backend/, frontend/, e2e/) queda disponible dentro de la VM en /vagrant.
   config.vm.synced_folder ".", "/vagrant"
-
-  # Frontend (repositorio aparte, clonado al lado de este): si existe la carpeta
-  # ../pointOfSales-frontend, queda en /pointOfSales-frontend y docker compose la construye.
-  frontend_dir = File.expand_path("../pointOfSales-frontend", __dir__)
-  if File.directory?(frontend_dir)
-    config.vm.synced_folder frontend_dir, "/pointOfSales-frontend"
-  else
-    puts "Aviso: no se encontró #{frontend_dir}; la web no se levantará. Clona pointOfSales-frontend al lado de este repositorio."
-  end
 
   # Redes privadas (host-only): la VM tiene una IP por nodo, para simular tres máquinas
   # distintas (cada una con su web en el puerto 80 y su API en el 8080). Así no se ocupan
@@ -64,11 +55,6 @@ Vagrant.configure("2") do |config|
     if [ ! -f .env ]; then cp .env.example .env; fi
     # Docker Compose deja el \r de un .env con finales de línea de Windows dentro de cada valor.
     sed -i 's/\r$//' .env
-    # La web solo se levanta si el repositorio del frontend está disponible.
-    if [ -f /pointOfSales-frontend/Dockerfile ]; then
-      docker compose --profile web up -d --build
-    else
-      docker compose up -d --build
-    fi
+    docker compose --profile web up -d --build
   SHELL
 end

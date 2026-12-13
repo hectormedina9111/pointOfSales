@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Pruebas de extremo a extremo (Playwright): un navegador real usa esta web contra el sistema completo. Levanta la
-# central y las dos tiendas con sus webs (con el docker compose del backend) sobre bases limpias, corre las pruebas de
-# e2e/ en Chromium y al final borra todo (contenedores y bases). Igual en la máquina virtual de Vagrant y en el CI.
+# Pruebas de extremo a extremo (Playwright): un navegador real usa la web contra el sistema completo. Levanta la
+# central y las dos tiendas con sus webs (docker-compose.yml de este repositorio, con backend/ y frontend/) sobre bases
+# limpias, corre las pruebas de e2e/ en Chromium y al final borra todo (contenedores y bases). Igual en la máquina
+# virtual de Vagrant y en el CI.
 #
-# Uso, desde la raíz de este repositorio (el backend debe estar clonado al lado, en ../pointOfSales; en la máquina
-# virtual está en /vagrant y se encuentra solo):
+# Uso, desde la raíz del repositorio:
 #   scripts/run-e2e.sh                     todas las pruebas
 #   scripts/run-e2e.sh tests/e2e-01-*.ts   solo algunas (argumentos de "playwright test")
-# En la máquina virtual (desde Windows, en la carpeta del backend):
-#   vagrant ssh -c "cd /pointOfSales-frontend && scripts/run-e2e.sh"
+# En la máquina virtual (desde Windows, en la carpeta del repositorio):
+#   vagrant ssh -c "cd /vagrant && scripts/run-e2e.sh"
 #
 # No toca el entorno de desarrollo: usa su propio proyecto de compose ("pos-e2e"), sus propias bases y las IPs de
 # loopback 127.0.0.10, .11 y .12. El reporte queda en e2e/playwright-report y, de cada fallo, la traza, el video y la
@@ -16,16 +16,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-frontend="$PWD"
-
-backend="${POS_BACKEND_DIR:-$(cd .. && pwd)/pointOfSales}"
-if [[ ! -f "$backend/docker-compose.yml" && -f /vagrant/docker-compose.yml ]]; then
-  backend=/vagrant
-fi
-if [[ ! -f "$backend/docker-compose.yml" ]]; then
-  echo "Falta el backend en ../pointOfSales (su docker compose levanta central, tiendas y webs)" >&2
-  exit 1
-fi
+root="$PWD"
 
 export COMPOSE_PROJECT_NAME=pos-e2e
 export POS_CENTRAL_IP=127.0.0.10
@@ -34,7 +25,7 @@ export POS_STORE2_IP=127.0.0.12
 # Valor de prueba, solo para este ambiente que se crea y se borra en cada corrida.
 export POS_ADMIN_INITIAL_PASSWORD=E2e-Initial-123
 
-compose=(docker compose -f "$backend/docker-compose.yml" --profile web)
+compose=(docker compose -f "$root/docker-compose.yml" --profile web)
 cleanup() { "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
@@ -67,7 +58,7 @@ done
 status=0
 docker run --rm \
   --network host \
-  -v "$frontend":/web \
+  -v "$root":/web \
   -v pos-e2e-node-modules:/web/e2e/node_modules \
   -e POS_ADMIN_INITIAL_PASSWORD \
   -e CI \

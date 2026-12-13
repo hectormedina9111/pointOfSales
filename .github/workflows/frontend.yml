@@ -1,0 +1,42 @@
+name: Frontend
+
+# Pruebas del frontend (frontend/): traducciones, unitarias (Vitest), compilación y su imagen Docker. Solo corre cuando
+# cambia el frontend o este archivo.
+on:
+  pull_request:
+    paths: ['frontend/**', '.github/workflows/frontend.yml']
+  push:
+    branches: [main]
+    paths: ['frontend/**', '.github/workflows/frontend.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check translations
+        run: node scripts/check-i18n.mjs
+
+      # Mismo contenedor y mismo script que en la máquina virtual de Vagrant, para que el resultado se reproduzca.
+      - name: Unit tests
+        run: scripts/run-tests.sh
+
+      - name: Build Angular
+        run: npx ng build
+
+      - name: Build Docker image
+        run: docker build -t pos-frontend:ci .

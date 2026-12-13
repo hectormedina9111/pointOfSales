@@ -61,7 +61,7 @@ services:
       - store2-lan
 
   central-api:
-    build: .
+    build: ./backend
     image: medinasystems/pos:dev
     environment:
       SPRING_PROFILES_ACTIVE: central
@@ -127,13 +127,13 @@ services:
       - wan
       - store2-lan
 
-  # Frontend (repositorio pointOfSales-frontend, clonado al lado de este). Solo con
+  # Frontend (carpeta frontend/ de este repositorio). Solo con
   # "docker compose --profile web ...". Hay una web por nodo, cada una en el puerto 80 de
   # la IP de su nodo, y cada una llama a la API de ese mismo nodo (API_BASE_URL).
   # Las tres comparten la misma imagen; las redes solo aíslan cada nodo.
   central-web:
     profiles: ["web"]
-    build: ../pointOfSales-frontend
+    build: ./frontend
     image: medinasystems/pos-web:dev
     environment:
       API_BASE_URL: "http://${POS_CENTRAL_IP:-192.168.56.10}:8080"
@@ -144,7 +144,7 @@ services:
 
   store1-web:
     profiles: ["web"]
-    build: ../pointOfSales-frontend
+    build: ./frontend
     image: medinasystems/pos-web:dev
     environment:
       API_BASE_URL: "http://${POS_STORE1_IP:-192.168.56.11}:8080"
@@ -155,7 +155,7 @@ services:
 
   store2-web:
     profiles: ["web"]
-    build: ../pointOfSales-frontend
+    build: ./frontend
     image: medinasystems/pos-web:dev
     environment:
       API_BASE_URL: "http://${POS_STORE2_IP:-192.168.56.12}:8080"
