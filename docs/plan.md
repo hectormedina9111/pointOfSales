@@ -1658,6 +1658,13 @@ Las pruebas del backend corren siempre en el mismo contenedor con el JDK 25 (`sc
 - Las pruebas de integración crean sus bases PostgreSQL temporales con Testcontainers usando el Docker de la máquina; no tocan las bases de la central ni de las tiendas.
 - También se pueden correr en Windows con `./mvnw test` (JDK 25) y Docker Desktop, pero la referencia es el script.
 
+### Reglas para escribir las pruebas de integración
+
+- **Datos por los servicios o la API, no por SQL.** Las pruebas preparan los datos y leen los resultados con la API del nodo (como el navegador) o con los servicios públicos de los módulos (como otro módulo). Así prueban lo mismo que ve el sistema y no dependen de cómo están guardadas las tablas.
+- **SQL solo cuando no hay otra forma**, y con un comentario que diga por qué. Casos aceptados: revisar el catálogo de la base (IT-01 revisa el esquema mismo) y simular el paso del tiempo cuando no hay API para eso (por ejemplo, mover la fecha de pago de una venta para probar una devolución de otro día).
+- **Nada repetido en cada prueba.** Las constantes (contraseñas de prueba, país, impuesto, unidad, precio), la creación de usuarios, el inicio de sesión y el cliente HTTP viven en `src/test/java/com/medinasystems/pos/support/`: `TestData`, `TestUsers`, `NodeApi`, `Reply`, `MockMvcSessions` y `StoreNodeHarness`.
+- **Tienda real cuando la prueba es de tienda.** `StoreNodeHarness` levanta una tienda con su propia base contra la central y la conecta con el alta real (solicitud, aprobación, recolección de la identidad); todo lo que la tienda tiene le llega por réplica.
+
 ### Orden de trabajo
 
 1. **Fase 1, unitarias del backend:** UT-01 a UT-06, UT-08 a UT-10 y las nuevas:

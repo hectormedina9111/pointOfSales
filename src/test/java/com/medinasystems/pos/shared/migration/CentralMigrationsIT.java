@@ -16,6 +16,9 @@ import com.medinasystems.pos.TestcontainersConfiguration;
 /**
  * Covers IT-01 (migrations) of the stage 2 test plan in docs/plan.md, section "Etapa 2: pruebas", with the central
  * profile: Flyway builds the whole schema on an empty PostgreSQL database.
+ *
+ * <p>This test reads the database catalog (tables, sequences, connection settings) with SQL on purpose: the schema itself
+ * is what it checks, and no service of the system describes it.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
