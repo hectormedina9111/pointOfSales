@@ -13,7 +13,8 @@ function walk(dir, out = []) {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (p.endsWith('.ts') || p.endsWith('.html')) out.push(p);
+    // Tests use their own sample keys, so spec files are not scanned.
+    else if ((p.endsWith('.ts') && !p.endsWith('.spec.ts')) || p.endsWith('.html')) out.push(p);
   }
   return out;
 }
