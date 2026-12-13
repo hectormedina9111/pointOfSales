@@ -69,18 +69,17 @@ class DownstreamReplicationIT {
         node = storeNodes.save(node);
 
         STORE_DATABASE.start();
+        // Command-line arguments, because default properties lose against application.yml (POS_DB_URL and others).
         store = new SpringApplicationBuilder(PosApplication.class)
                 .profiles("store")
-                .properties(Map.of(
-                        TestcontainersConfiguration.OWN_DATABASE, "true",
-                        "spring.datasource.url", STORE_DATABASE.getJdbcUrl(),
-                        "spring.datasource.username", STORE_DATABASE.getUsername(),
-                        "spring.datasource.password", STORE_DATABASE.getPassword(),
-                        "server.port", "0",
-                        "pos.node.number", "1",
-                        "pos.node.central-url", centralUrl(),
-                        "pos.sync.initial-delay", "1h"))
-                .run();
+                .run("--" + TestcontainersConfiguration.OWN_DATABASE + "=true",
+                        "--spring.datasource.url=" + STORE_DATABASE.getJdbcUrl(),
+                        "--spring.datasource.username=" + STORE_DATABASE.getUsername(),
+                        "--spring.datasource.password=" + STORE_DATABASE.getPassword(),
+                        "--server.port=0",
+                        "--pos.node.number=1",
+                        "--pos.node.central-url=" + centralUrl(),
+                        "--pos.sync.initial-delay=1h");
         storeJdbc().update("""
                 INSERT INTO store_identity (store_node_id, node_number, branch_id, id_range_start, id_range_end,
                                             central_url, store_token, activated_at,
