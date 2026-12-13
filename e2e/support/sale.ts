@@ -1,5 +1,6 @@
 import { expect, Page } from '@playwright/test';
 
+import { NodeApi } from './api';
 import { t } from './i18n';
 import { selectOptionContaining } from './pages';
 
@@ -77,4 +78,30 @@ export async function addPayment(
     await page.locator('#checkout-pay-card').fill(payment.card);
   }
   await page.getByRole('button', { name: t('sales.checkout.payment.button') }).click();
+}
+
+/**
+ * Closes the cash session a user left open on a store, counting exactly what the store expects, so a test starts
+ * like a new shift. The tests share the stack: a test that stopped halfway, or that did not need to close its
+ * session, would otherwise leave the "My cash" screen showing that session instead of the form to open one.
+ */
+export async function closeLeftoverSession(storeApiUrl: string, username: string, password?: string): Promise<void> {
+  const store = await NodeApi.open(storeApiUrl);
+  try {
+    await store.signIn(username, password);
+    let session: { id: number };
+    try {
+      session = await store.get<{ id: number }>('/api/v1/cash-sessions/current');
+    } catch {
+      return; // no open session
+    }
+    const summary = await store.get<{ expectedByMethod: Record<string, number> }>(
+      `/api/v1/cash-sessions/${session.id}/summary`,
+    );
+    const counts = Object.entries(summary.expectedByMethod)
+      .map(([paymentMethodCode, amount]) => ({ paymentMethodCode, amount }));
+    await store.post(`/api/v1/cash-sessions/${session.id}/close`, { counts, notes: 'Closed before an E2E test' });
+  } finally {
+    await store.dispose();
+  }
 }
