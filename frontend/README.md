@@ -1,6 +1,6 @@
 # Punto de venta: frontend
 
-Interfaz web del sistema punto de venta, hecha con Angular 22, TypeScript, Bootstrap 5.3 y ng-bootstrap 21. Consume la API REST del backend ([pointOfSales](https://github.com/hectormedina9111/pointOfSales)). El plan completo está en [`docs/plan.md`](https://github.com/hectormedina9111/pointOfSales/blob/main/docs/plan.md) del backend, sección "MVP del frontend (Angular)".
+Interfaz web del sistema punto de venta, hecha con Angular 22, TypeScript, Bootstrap 5.3 y ng-bootstrap 21. Vive en la carpeta `frontend/` del repositorio y consume la API REST del backend (`backend/`). El plan completo está en [`docs/plan.md`](../docs/plan.md), sección "MVP del frontend (Angular)".
 
 ## Requisitos
 
@@ -18,7 +18,7 @@ Hay una web por nodo. Cada nodo (central, tienda 1 y tienda 2) sirve su propia w
 | Tienda 1 | `http://192.168.56.11` | `http://192.168.56.11:8080` |
 | Tienda 2 | `http://192.168.56.12` | `http://192.168.56.12:8080` |
 
-El `vagrant up` del repositorio del backend crea la máquina virtual y compila esta carpeta (`pointOfSales-frontend`, carpeta hermana del backend) para servir la web de cada nodo. En cada contenedor, la variable `API_BASE_URL` indica la API de ese nodo; el script `nginx/40-write-config.sh` escribe el `config.json` al arrancar.
+El `vagrant up` de la raíz del repositorio crea la máquina virtual y compila esta carpeta para servir la web de cada nodo. En cada contenedor, la variable `API_BASE_URL` indica la API de ese nodo; el script `nginx/40-write-config.sh` escribe el `config.json` al arrancar.
 
 Para construir la imagen de una tienda a mano:
 
@@ -29,7 +29,7 @@ docker run -p 80:80 -e API_BASE_URL=http://192.168.56.11:8080 pos-frontend:store
 
 ## Desarrollo con `npm start`
 
-1. Levante la central en la máquina virtual (`vagrant up` desde el repositorio del backend). Su API queda en `http://192.168.56.10:8080`.
+1. Levante la central en la máquina virtual (`vagrant up` desde la raíz del repositorio). Su API queda en `http://192.168.56.10:8080`.
 2. En esta carpeta ejecute:
 
    ```bash
@@ -125,7 +125,7 @@ Con el entorno levantado, las tiendas se activan solas. Estos pasos muestran có
 
 ### Prueba de corte
 
-Dentro de la máquina virtual (`vagrant ssh`, en `/vagrant`, carpeta del repositorio del backend):
+Dentro de la máquina virtual (`vagrant ssh`, en `/vagrant`, la raíz del repositorio):
 
 1. Ejecute `scripts/simulate-outage.sh store2 down`. La tienda 2 pierde la conexión con la central, pero sigue funcionando con sus datos.
 2. Cambie otro precio en la central, como en el paso 4 de la réplica.

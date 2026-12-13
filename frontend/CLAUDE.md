@@ -1,6 +1,6 @@
-# CLAUDE.md: Frontend del punto de venta
+# CLAUDE.md: Frontend del punto de venta (`frontend/`)
 
-Reglas permanentes para trabajar en este repositorio. El plan completo está en `docs/plan.md` del backend (repositorio `pointOfSales`), sección "MVP del frontend (Angular)". Consúltalo antes de diseñar o cambiar cualquier pantalla. Si algo aquí contradice el plan, manda este archivo y avisa de la diferencia.
+Reglas propias de la web (Angular), que se suman a las del `CLAUDE.md` de la raíz del repositorio (idioma, flujo de Git, límite de uso, entorno). Las rutas de este archivo son relativas a `frontend/`. El plan completo está en `docs/plan.md`, sección "MVP del frontend (Angular)". Consúltalo antes de diseñar o cambiar cualquier pantalla. Si algo aquí contradice el plan, manda este archivo y avisa de la diferencia.
 
 ## Idioma
 
@@ -46,50 +46,18 @@ Reglas permanentes para trabajar en este repositorio. El plan completo está en 
 
 ## Testing
 
-- **Dos etapas:** la construcción terminó el 11 de diciembre de 2026. Desde el 12 de diciembre de 2026 estamos en la **etapa 2 (pruebas)**, con el plan de "Etapa 2: pruebas" en `docs/plan.md` del backend.
+- **Dos etapas:** la construcción terminó el 11 de diciembre de 2026. Desde el 12 de diciembre de 2026 estamos en la **etapa 2 (pruebas)**, con el plan de "Etapa 2: pruebas" en `docs/plan.md`.
 - Pruebas unitarias con **Vitest** (builder `@angular/build:unit-test`, entorno jsdom). Los archivos van junto al código que prueban, con el sufijo `.spec.ts`.
-- `npm test` las ejecuta en Windows. La forma reproducible es `scripts/run-tests.sh` (contenedor `node:22`), la misma que usa el CI: `vagrant ssh -c "cd /pointOfSales-frontend && scripts/run-tests.sh"`.
-- **Pruebas de punta a punta (Playwright)** en `e2e/` de este repositorio: un navegador real usa esta web contra la central y las dos tiendas. `scripts/run-e2e.sh` las levanta con el docker compose del backend (clonado al lado) sobre bases limpias, sin tocar el entorno de desarrollo, y al final borra todo. En la máquina virtual: `vagrant ssh -c "cd /pointOfSales-frontend && scripts/run-e2e.sh"`. El CI las corre en el workflow `E2E`. Los textos se leen de `public/i18n/es.json`, nunca se copian en las pruebas; lo común vive en `e2e/support/`.
+- `npm test` las ejecuta en Windows. La forma reproducible es `scripts/run-tests.sh` (contenedor `node:22`), la misma que usa el CI (workflow `Frontend`): `vagrant ssh -c "cd /vagrant/frontend && scripts/run-tests.sh"`.
+- **Pruebas de punta a punta (Playwright):** viven en `e2e/` de la raíz del repositorio (ver el `CLAUDE.md` de la raíz). Leen los textos de `public/i18n/es.json`; un cambio de texto no rompe las pruebas, pero un cambio de pantalla puede hacerlo: córrelas si cambias una pantalla que prueban.
 - Antes de dar una tarea por terminada: `npm test` y `npm run build` deben pasar sin errores.
-
-## Forma de trabajo
-
-- Alcance actual: **etapa 2, pruebas** (ver "Etapa 2: pruebas" en `docs/plan.md` del backend). No se agregan funcionalidades nuevas sin que se pidan; si una prueba encuentra un error, se corrige en su propio Pull Request.
-- Cambios pequeños y enfocados; un commit por paso lógico.
-- Si una decisión no está en el plan o lo contradice, preguntar antes de implementarla y, una vez decidida, actualizar `docs/plan.md` del backend.
-
-## Flujo de Git
-
-- Nunca hacer push directo a `main`.
-- Cada paso va en su propia rama `feature/step-N-<nombre>`.
-- Al terminar un paso: push de la rama y Pull Request hacia `main`, con la descripción de los requerimientos cubiertos y cómo probarlos.
-- El CI (GitHub Actions) debe pasar antes de unir el PR.
-- No empezar el siguiente paso hasta que el PR esté revisado y unido a `main`.
-- Excepción autorizada por el responsable: cuando él lo pide, los pasos se encadenan en PRs apilados, cada uno apuntando a la rama del anterior.
-- Si el CI genera `package-lock.json` por primera vez, lo sube al PR el propio workflow. Ese archivo siempre se versiona.
-
-## Límite de uso del plan
-
-- El trabajo no debe pasar del **70 %** del límite de 5 horas ni del límite semanal del plan.
-- El control es automático. Los archivos de control del backend (`.claude/statusline.ps1`, `.claude/hooks/usage-guard.ps1`) no se desactivan, no se editan ni se rodean.
-- Trabajar en pasos cortos y hacer commit al terminar cada parte que compile, para que un corte por límite no deje trabajo a medias.
-- Si la sesión se detiene por el límite, en la siguiente sesión empezar resumiendo qué quedó hecho y qué falta, antes de escribir código.
-
-## Entorno de desarrollo
-
-- Se desarrolla en **Windows**. Los dos repositorios están uno al lado del otro:
-  - Backend: `C:\Users\hector.giron\repositorios\pointOfSales`
-  - Frontend: `C:\Users\hector.giron\repositorios\pointOfSales-frontend`
-- En el equipo: Git (con Git Bash), Node 22, VirtualBox, Vagrant y Claude Code.
-- La máquina virtual de Vagrant (Ubuntu) se crea desde el repositorio del backend. Levanta cada nodo con su web, compilada desde la carpeta compartida: central en `http://192.168.56.10`, tienda 1 en `http://192.168.56.11` y tienda 2 en `http://192.168.56.12`. Las APIs quedan en el puerto 8080 de cada IP.
-- Los scripts deben funcionar en Windows. Los archivos que se ejecutan dentro de Linux (Dockerfile, `nginx/`, scripts `.sh`) usan finales de línea LF, definidos en `.gitattributes`.
 
 ## Comandos útiles
 
-- `npm install`: instala dependencias (la primera vez genera `package-lock.json`).
+- Todos se corren desde `frontend/`.
+- `npm install`: instala dependencias.
 - `npm start`: servidor de desarrollo en `http://localhost:4200`; usa `public/config.json` para saber a qué backend llamar. Para otro nodo, edita ese archivo.
 - `npm test`: ejecuta las pruebas unitarias (Vitest).
-- `scripts/run-e2e.sh`: pruebas de punta a punta (Playwright) contra central y tiendas con bases limpias.
 - `npm run build`: compila la aplicación en `dist/pos-frontend/browser`.
 - `npm run api:update`: descarga el OpenAPI de la central y regenera `src/app/api` (requiere el backend levantado).
 - `docker build -t pos-frontend:ci .`: construye la imagen que sirve nginx.

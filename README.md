@@ -1,6 +1,16 @@
-# Sistema Punto de Venta (backend)
+# Sistema Punto de Venta
 
-Backend del sistema de punto de venta de Medina Systems. Es un solo proyecto Spring Boot que corre como **central** (dueña de catálogos, precios, usuarios y organización) o como **tienda** (operación diaria de una sucursal), según el perfil activo. El plan completo (requerimientos, arquitectura, modelo de datos, API y MVP) está en [docs/plan.md](docs/plan.md).
+Sistema de punto de venta de Medina Systems. El backend es un solo proyecto Spring Boot que corre como **central** (dueña de catálogos, precios, usuarios y organización) o como **tienda** (operación diaria de una sucursal), según el perfil activo; cada nodo sirve además su propia web Angular. El plan completo (requerimientos, arquitectura, modelo de datos, API y MVP) está en [docs/plan.md](docs/plan.md).
+
+Todo vive en este repositorio:
+
+| Carpeta | Contenido |
+|---------|-----------|
+| `backend/` | API Spring Boot (Maven) y sus pruebas unitarias y de integración |
+| `frontend/` | Web Angular y sus pruebas unitarias (ver [frontend/README.md](frontend/README.md)) |
+| `e2e/` | Pruebas de extremo a extremo (Playwright) del sistema completo |
+| `docs/` | Plan y documentación |
+| raíz | `docker-compose.yml`, `Vagrantfile`, `.env.example` y `scripts/` del entorno |
 
 ## Guía de inicio a fin
 
@@ -9,7 +19,8 @@ Backend del sistema de punto de venta de Medina Systems. Es un solo proyecto Spr
 En Windows, para el desarrollo:
 
 - Git (con Git Bash)
-- JDK 25 (para compilar con `./mvnw`)
+- JDK 25 (para compilar el backend con `./mvnw`)
+- Node 22 (para la web con `npm start`)
 - Docker Desktop (Testcontainers y la compilación local)
 - VirtualBox y Vagrant (la máquina virtual que levanta el entorno completo)
 
@@ -21,7 +32,7 @@ Dentro de la carpeta del proyecto:
 vagrant up
 ```
 
-Crea la máquina virtual Ubuntu, instala Docker y levanta la central, la tienda 1 y la tienda 2, cada una con su base de datos y su API. Si el repositorio del frontend ([pointOfSales-frontend](https://github.com/hectormedina9111/pointOfSales-frontend)) está clonado al lado de este (`repositorios/pointOfSales` y `repositorios/pointOfSales-frontend`), también levanta la web de cada nodo. La primera vez tarda varios minutos. Si `.env` no existe, Vagrant lo crea desde `.env.example` (valores de desarrollo).
+Crea la máquina virtual Ubuntu, instala Docker y levanta la central, la tienda 1 y la tienda 2, cada una con su base de datos, su API y su web. La primera vez tarda varios minutos. Si `.env` no existe, Vagrant lo crea desde `.env.example` (valores de desarrollo).
 
 | Nodo     | IP            | API (puerto) | Base de datos (puerto) | Web (puerto) |
 |----------|---------------|--------------|------------------------|--------------|
@@ -98,15 +109,17 @@ Borra las bases de datos de la central y de las tiendas (volúmenes) y levanta d
 
 ### 8. Compilar y pruebas
 
-Desde Git Bash:
+Backend, desde Git Bash en `backend/`: `./mvnw verify` (en PowerShell: `mvnw.cmd verify`). Frontend, en `frontend/`: `npm test` y `npm run build`.
+
+La forma reproducible, igual que el CI, es en la máquina virtual (desde Windows, en la carpeta del repositorio):
 
 ```bash
-./mvnw verify
+vagrant ssh -c "cd /vagrant/backend && scripts/run-tests.sh"     # backend: unitarias e integración ("unit" para solo unitarias)
+vagrant ssh -c "cd /vagrant/frontend && scripts/run-tests.sh"    # frontend: unitarias
+vagrant ssh -c "cd /vagrant && scripts/run-e2e.sh"               # extremo a extremo, con bases limpias
 ```
 
-En PowerShell: `mvnw.cmd verify`.
-
-Por ahora no hay pruebas en el repositorio: el proyecto se hace en dos etapas. Primero se programa todo; después se escriben las pruebas (unitarias, de integración con Testcontainers, de seguridad y de arquitectura). Mientras tanto, `./mvnw verify` solo compila.
+El CI tiene un workflow por parte (`Backend`, `Frontend`), que corre solo si cambió su carpeta, y `E2E`, que corre con cualquier cambio del sistema.
 
 ### 9. Dónde están las decisiones
 
